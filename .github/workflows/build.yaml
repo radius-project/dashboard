@@ -247,6 +247,7 @@ jobs:
     env:
       BUILT_IMAGE: ghcr.io/radius-project/dashboard:edge
       RELEASE_ARCH: ${{ matrix.arch }}
+      PLAYWRIGHT_BROWSER_CHANNEL: ${{ matrix.arch == 'arm64' && 'chromium' || '' }}
     permissions:
       contents: read
       packages: write
