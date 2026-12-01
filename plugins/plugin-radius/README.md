@@ -24,11 +24,6 @@ The Application graph tab renders with `RadiusGraph` from `@radius-project/graph
 
 The shared core has no query client. The dashboard keeps query behavior locally and wraps the shared `parseResourceId` function to retain its existing `plane: string`, `group`, `type`, and `name` contract. The pinned main libraries accept `Applications.Core/applications` on the live graph path and pass resource-definition icons. That path shows the raw provisioning text, the details status row, and the warnings. See `vendor/shared-libraries/candidate.json` for the limits.
 
-The graph tab never bypasses an API override with a direct Kubernetes POST. An
-override without the graph method gets an explicit unsupported-operation error.
-The tab checks the returned application and plane before rendering. Route or API replacement aborts
-old work and hides old data. A 10-second limit reports an error even if an override
-ignores its abort signal; late responses cannot replace that error.
 Request, timeout, and graph normalization errors include a **Retry graph** button.
 It sends a new graph request without reloading the resource page or changing the
 selected tab. The error and retry button are replaced by progress while it loads.
