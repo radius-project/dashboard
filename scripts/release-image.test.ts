@@ -154,7 +154,7 @@ type ScenarioOptions = {
 };
 
 function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
-  const reference = `${repository}:${version}${options.architecture ? `-${options.architecture}` : ''}`;
+  const reference = `${repository}:${options.architecture ? `staging-${options.architecture}-` : ''}${version}`;
   let present = options.present ?? false;
   let remote = options.remote ?? metadata(version, 'original-published-build');
   let local = options.local ?? metadata(version);
@@ -386,40 +386,57 @@ for (const entry of [
   });
 }
 
-for (const architecture of ['amd64', 'arm64'] as const) {
-  test(`${architecture}: build, stage and reuse the immutable platform tag`, () => {
-    const image = metadata('0.60.0');
-    image.Architecture = architecture;
-    if (architecture === 'arm64') {
-      image.Variant = 'v8';
-    }
-    const manifest = manifestDescriptor();
-    manifest.Descriptor.platform.architecture = architecture;
-    const state = scenario('0.60.0', {
-      architecture,
-      local: image,
-      remote: image,
-      manifest,
+for (const version of ['0.60.0', '0.60.0-amd64', '0.60.0-arm64']) {
+  for (const architecture of ['amd64', 'arm64'] as const) {
+    test(`${version} ${architecture}: build, stage and reuse a tag outside the release namespace`, () => {
+      const image = metadata(version);
+      image.Architecture = architecture;
+      if (architecture === 'arm64') {
+        image.Variant = 'v8';
+      }
+      const manifest = manifestDescriptor();
+      manifest.Descriptor.platform.architecture = architecture;
+      const state = scenario(version, {
+        architecture,
+        local: image,
+        remote: image,
+        manifest,
+      });
+      const env = { ...releaseEnv(version), RELEASE_ARCH: architecture };
+      runReleaseImage('build', env, state.run, state.log);
+      runReleaseImage('stage', env, state.run, state.log);
+      runReleaseImage('build', env, state.run, state.log);
+      assert.deepEqual(dockerCalls(state, 'build')[0].slice(-2), [
+        '--platform',
+        `linux/${architecture}`,
+      ]);
+      assert.equal(dockerCalls(state, 'build').length, 1);
+      assert.deepEqual(dockerCalls(state, 'push'), [
+        ['push', `${repository}:staging-${architecture}-${version}`],
+      ]);
+      assert.deepEqual(dockerCalls(state, 'tag').at(-1), [
+        'tag',
+        pinned,
+        builtImage,
+      ]);
     });
-    const env = { ...releaseEnv(), RELEASE_ARCH: architecture };
-    runReleaseImage('build', env, state.run, state.log);
-    runReleaseImage('stage', env, state.run, state.log);
-    runReleaseImage('build', env, state.run, state.log);
-    assert.deepEqual(dockerCalls(state, 'build')[0].slice(-2), [
-      '--platform',
-      `linux/${architecture}`,
-    ]);
-    assert.equal(dockerCalls(state, 'build').length, 1);
-    assert.deepEqual(dockerCalls(state, 'push'), [
-      ['push', `${repository}:0.60.0-${architecture}`],
-    ]);
-    assert.deepEqual(dockerCalls(state, 'tag').at(-1), [
-      'tag',
-      pinned,
-      builtImage,
-    ]);
-  });
+  }
 }
+
+test('staging tags reject versions that exceed the Docker tag length limit', () => {
+  const version = `0.60.0-${'a'.repeat(110)}`;
+  const state = scenario(version);
+  assert.throws(
+    () =>
+      runReleaseImage(
+        'build',
+        { ...releaseEnv(version), RELEASE_ARCH: 'arm64' },
+        state.run,
+      ),
+    /tag exceeds 128 characters/,
+  );
+  assert.equal(state.calls.length, 0);
+});
 
 test('unsupported release architectures fail before invoking Docker', () => {
   const state = scenario();
@@ -491,13 +508,20 @@ function publicationScenario(options: PublicationOptions = {}) {
     }
     if (args.slice(0, 3).join(' ') === 'buildx imagetools inspect') {
       const target = args[4];
+      assert.ok(
+        [
+          reference,
+          `${repository}:staging-amd64-0.60.0`,
+          `${repository}:staging-arm64-0.60.0`,
+        ].includes(target),
+      );
       if (options.queryError) {
         return { status: 1, stdout: '', stderr: 'unauthorized' };
       }
       return (
         target === reference
           ? published
-          : !(target.endsWith('-arm64') && options.missingArm)
+          : !(target.includes(':staging-arm64-') && options.missingArm)
       )
         ? ok('{}')
         : { status: 1, stdout: '', stderr: `ERROR: ${target}: not found` };
@@ -507,7 +531,7 @@ function publicationScenario(options: PublicationOptions = {}) {
       const architectures =
         target === reference
           ? (options.finalPlatforms ?? ['amd64', 'arm64'])
-          : [target.endsWith('-arm64') ? 'arm64' : 'amd64'];
+          : [target.includes(':staging-arm64-') ? 'arm64' : 'amd64'];
       return ok(
         architectures.map(architecture => ({
           Descriptor: {

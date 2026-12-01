@@ -630,7 +630,9 @@ build metadata containing `+` is rejected rather than silently rewritten.
 Release builds use native AMD64 and ARM64 runners. Pull requests test both runners;
 `main` continues to publish the AMD64-only `edge` image. Each release runner builds
 and tests its own image, including native dependencies installed by the Dockerfile,
-then stages an immutable `<version>-amd64` or `<version>-arm64` tag. The pinned
+then stages an immutable `staging-amd64-<version>` or `staging-arm64-<version>` tag.
+These tags cannot overlap with full-version release tags, including prereleases
+such as `0.60.0-amd64`. The pinned
 rollback image is checked only on AMD64.
 
 Before building a release, `scripts/release-image.ts` resolves only the top-level

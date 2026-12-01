@@ -151,6 +151,14 @@ function releaseReference(version: string, ref: string | undefined): string {
   return `${repository}:${version}`;
 }
 
+function stagingReference(version: string, architecture: string): string {
+  const tag = `staging-${architecture}-${version}`;
+  if (tag.length > 128) {
+    throw new Error('Release image tag exceeds 128 characters');
+  }
+  return `${repository}:${tag}`;
+}
+
 // `docker manifest inspect` also fetches index members, and reports a missing
 // member or an authorization failure as a missing tag. Resolve only the
 // top-level tag, and treat nothing but its explicit 404 as absence.
@@ -263,11 +271,8 @@ export function runReleaseImage(
     : undefined;
   const reference =
     fullReference && architecture
-      ? `${fullReference}-${architecture}`
+      ? stagingReference(version, architecture)
       : fullReference;
-  if (reference && reference.slice(repository.length + 1).length > 128) {
-    throw new Error('Release image tag exceeds 128 characters');
-  }
   if ((action === 'stage' || action === 'publish') && !reference) {
     throw new Error('Release staging requires CI_PUBLISH_RELEASE=true');
   }
@@ -299,15 +304,11 @@ export function runReleaseImage(
     }
     const sources = releasePlatforms.map(imagePlatform => {
       const arch = imagePlatform.split('/')[1];
-      const source = existingRelease(
-        run,
-        `${fullReference}-${arch}`,
-        expected,
-        imagePlatform,
-      );
+      const staging = stagingReference(version, arch);
+      const source = existingRelease(run, staging, expected, imagePlatform);
       if (!source) {
         throw new Error(
-          `${fullReference}-${arch} is missing; both validated images are required`,
+          `${staging} is missing; both validated images are required`,
         );
       }
       return source;
