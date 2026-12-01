@@ -187,6 +187,38 @@ describe.each(consumers)('ER-08 / #369: %s', (_name, content) => {
     expect(request).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps prior rows as stale after an incomplete empty retry, then clears them on a complete empty retry', async () => {
+    const { request } = await renderResult([resource]);
+    request.mockResolvedValueOnce({
+      value: [],
+      complete: false,
+      errors: [
+        {
+          resourceType: 'Applications.Core/environments',
+          error: new Error('Previously available namespace failed'),
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+
+    expect(
+      await screen.findByText(/Radius inventory is out of date/),
+    ).toBeVisible();
+    expect(screen.getAllByText('available-env')).not.toHaveLength(0);
+    expect(
+      screen.getAllByText(/Previously available namespace failed/),
+    ).not.toHaveLength(0);
+    expect(screen.queryByText('No records to display')).not.toBeInTheDocument();
+
+    request.mockResolvedValueOnce({ value: [], complete: true });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByText('available-env')).not.toBeInTheDocument();
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
   it('does not retry forbidden discovery automatically and recovers only on explicit retry', async () => {
     const { request } = await renderResult(
       [],

@@ -24,14 +24,7 @@ export const ResourceTypesTable = (props: { title: string }) => {
   const radiusApi = useApi(radiusApiRef);
   const detailRoute = useRouteRef(resourceTypeDetailPageRouteRef);
   const { value, loading, error, retry } = useInventoryQuery(
-    useCallback(async () => {
-      // call the API method we added
-      return (await radiusApi.listResourceTypes()) as
-        | {
-            value: RT[];
-          }
-        | undefined;
-    }, [radiusApi]),
+    useCallback(() => radiusApi.listResourceTypes(), [radiusApi]),
   );
 
   // Filter resource types based on checkbox state

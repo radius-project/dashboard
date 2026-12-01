@@ -20,8 +20,18 @@ export const EnvironmentOverviewTab = (props: {
   );
   const { value, loading, error, retry } = useInventoryQuery(
     useCallback(
-      (previous?: Awaited<ReturnType<typeof loadRecipePacks>>) =>
-        loadRecipePacks(radiusApi, packIds, previous?.packsById),
+      async (previous?: Awaited<ReturnType<typeof loadRecipePacks>>) => {
+        const result = await loadRecipePacks(
+          radiusApi,
+          packIds,
+          previous?.packsById,
+        );
+        return {
+          ...result,
+          value: Object.values(result.packsById),
+          complete: !result.errors.length,
+        };
+      },
       [radiusApi, packIds],
     ),
   );
@@ -50,7 +60,7 @@ export const EnvironmentOverviewTab = (props: {
             }
           }
           loading={loading}
-          error={error}
+          error={error ?? value?.refreshError}
           retry={retry}
         >
           <RecipeTable recipes={recipes} title="Recipes" />

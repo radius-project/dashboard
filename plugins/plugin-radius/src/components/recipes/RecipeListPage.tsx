@@ -23,9 +23,9 @@ import { withRadiusTheme } from '../../appearance';
 import { useInventoryQuery } from '../queryresult/useInventoryQuery';
 import { loadRecipePacks } from './loadRecipePacks';
 
-type RecipeInventory = {
-  environments: RadiusListResult<EnvironmentProperties>;
+type RecipeInventory = RadiusListResult<EnvironmentProperties> & {
   packsById: Record<string, Resource<RecipePackProperties>>;
+  refreshError?: Error;
 };
 
 export const RecipeListPageContent2 = ({
@@ -97,18 +97,19 @@ export const RecipeListPageContent = () => {
           }
         }
 
-        const { packsById, errors: packErrors } = await loadRecipePacks(
-          radiusApi,
-          packIds,
-          previous?.packsById,
-        );
+        const {
+          packsById,
+          errors: packErrors,
+          refreshError,
+        } = await loadRecipePacks(radiusApi, packIds, previous?.packsById);
         const errors = [...(environments.errors ?? []), ...packErrors];
 
         return {
-          environments: errors.length
-            ? { ...environments, complete: false, errors }
-            : environments,
+          ...environments,
+          complete: errors.length ? false : environments.complete,
+          errors,
           packsById,
+          refreshError,
         };
       },
       [radiusApi],
@@ -118,31 +119,33 @@ export const RecipeListPageContent = () => {
   const loadedPackIds = new Set(
     Object.keys(value?.packsById ?? {}).map(id => id.toLowerCase()),
   );
+  // Environments without recipes are still data. Missing packs alone must
+  // not become a successful empty recipe table.
+  const usableEnvironments =
+    value?.value.filter(
+      environment =>
+        !environment.properties?.recipePacks?.length ||
+        environment.properties.recipePacks.some(id =>
+          loadedPackIds.has(id.toLowerCase()),
+        ) ||
+        aggregateRecipesFromEnvironment(environment, value.packsById).length >
+          0,
+    ) ?? [];
 
   return (
     <ResourceQueryResult
       loading={loading}
-      error={error}
+      error={error ?? value?.refreshError}
       retry={retry}
       result={
         value && {
-          ...value.environments,
-          // Environments without recipes are still data. Only missing packs
-          // (no recipes can be shown) make the result unusable.
-          value: value.environments.value.filter(
-            environment =>
-              !environment.properties?.recipePacks?.length ||
-              environment.properties.recipePacks.some(id =>
-                loadedPackIds.has(id.toLowerCase()),
-              ) ||
-              aggregateRecipesFromEnvironment(environment, value.packsById)
-                .length > 0,
-          ),
+          ...value,
+          value: usableEnvironments,
         }
       }
     >
       <RecipeListPageContent2
-        environments={value?.environments.value ?? []}
+        environments={usableEnvironments}
         packsById={value?.packsById ?? {}}
       />
     </ResourceQueryResult>
