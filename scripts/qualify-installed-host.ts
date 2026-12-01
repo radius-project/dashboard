@@ -8,12 +8,22 @@ import {
   assertInstalledReact18,
   installedPackage,
   isInsidePath,
+  qualificationSource,
   sha256,
 } from './installed-host.ts';
 import {
   verifySharedLibraryCandidate,
   type SharedLibraryCandidate,
 } from './shared-library-candidate.ts';
+import {
+  buildPluginInstallBundle,
+  yarnInvocation,
+} from './plugin-install-bundle.ts';
+import {
+  bundleFileSha256,
+  pluginInstallSettings,
+  verifyPluginInstallBundle,
+} from './verify-plugin-bundle.ts';
 
 const root = process.cwd();
 const fullMatrix = process.env.QUALIFICATION_FULL_HOST_MATRIX === 'true';
@@ -24,6 +34,20 @@ if (!evidence || !path.isAbsolute(evidence)) {
   );
 }
 const workDirectory = process.env.QUALIFICATION_WORK_DIRECTORY;
+const suppliedBundle = process.env.QUALIFICATION_PLUGIN_BUNDLE;
+if (suppliedBundle) {
+  assert(
+    path.isAbsolute(suppliedBundle),
+    'QUALIFICATION_PLUGIN_BUNDLE must be absolute',
+  );
+  for (const destination of [evidence, workDirectory]) {
+    if (destination)
+      assert(
+        !isInsidePath(suppliedBundle, destination),
+        'Installed-host evidence and work directories must be outside the supplied bundle',
+      );
+  }
+}
 if (workDirectory && !path.isAbsolute(workDirectory)) {
   throw new Error('QUALIFICATION_WORK_DIRECTORY must be absolute');
 }
@@ -38,14 +62,16 @@ if (workDirectory) {
     'Installed-host work directory must be outside the repository dependency tree',
   );
 }
+const source = qualificationSource(
+  root,
+  process.env.QUALIFICATION_SOURCE_REVISION,
+);
 fs.mkdirSync(evidence, { recursive: true });
 const recordDirectory = fs.mkdtempSync(path.join(evidence, 'installed-host-'));
 if (workDirectory) fs.mkdirSync(workDirectory, { recursive: true });
 const consumer = workDirectory
   ? fs.mkdtempSync(path.join(workDirectory, 'installed-host-'))
   : recordDirectory;
-const archives = path.join(consumer, 'archives');
-fs.mkdirSync(archives);
 const commands: {
   command: string[];
   cwd: string;
@@ -61,9 +87,10 @@ function run(
   args: string[],
   cwd = root,
   env: NodeJS.ProcessEnv = {},
+  captureStdout = false,
 ) {
   const log = path.join(recordDirectory, `command-${commands.length + 1}.log`);
-  const fd = fs.openSync(log, 'w');
+  const fd = fs.openSync(log, 'w+');
   const record = {
     command: [command, ...args],
     cwd,
@@ -72,7 +99,7 @@ function run(
   };
   commands.push(record);
   try {
-    execFileSync(command, args, {
+    const stdout = execFileSync(command, args, {
       cwd,
       env: {
         ...process.env,
@@ -80,9 +107,28 @@ function run(
         QUALIFICATION_EVIDENCE_DIRECTORY: recordDirectory,
         ...env,
       },
-      stdio: ['ignore', fd, fd],
+      stdio: ['ignore', captureStdout ? 'pipe' : fd, fd],
+      encoding: 'utf8',
     });
+    if (captureStdout) fs.writeFileSync(fd, stdout);
     record.result = 'passed';
+    return captureStdout ? stdout : undefined;
+  } catch (error) {
+    try {
+      const size = fs.fstatSync(fd).size;
+      const tail = Buffer.alloc(Math.min(size, 8000));
+      const length = fs.readSync(
+        fd,
+        tail,
+        0,
+        tail.length,
+        Math.max(0, size - tail.length),
+      );
+      console.error(tail.subarray(0, length).toString('utf8'));
+    } catch (logError) {
+      console.error('Unable to read command log:', logError);
+    }
+    throw error;
   } finally {
     fs.closeSync(fd);
     fs.writeFileSync(
@@ -92,20 +138,19 @@ function run(
   }
 }
 
-const runYarn = (args: string[], cwd = root) => run(yarn!, args, cwd);
+const runYarn = (args: string[], cwd = root) => {
+  const invocation = yarnInvocation(args);
+  return run(
+    invocation.command,
+    invocation.args,
+    cwd,
+    {},
+    args[0] === '--version',
+  );
+};
 const repositoryManifest = JSON.parse(
   fs.readFileSync(path.join(root, 'package.json'), 'utf8'),
 );
-const receiptPath = path.join(
-  root,
-  'vendor',
-  'shared-libraries',
-  'candidate.json',
-);
-const candidate = JSON.parse(
-  fs.readFileSync(receiptPath, 'utf8'),
-) as SharedLibraryCandidate;
-const candidateDirectory = path.dirname(receiptPath);
 const artifacts: Record<string, { file: string; sha256: string }> = {};
 const hostManifests = fullMatrix
   ? ['app', 'backend'].map(name => ({
@@ -120,34 +165,39 @@ const hostManifests = fullMatrix
   : [];
 
 try {
-  // Backstage builds read the declarations emitted by the repository compiler.
-  runYarn(['tsc']);
-  for (const [name, workspace] of [
-    ['plugin', 'plugins/plugin-radius'],
-    ['forwarding', 'packages/rad-components'],
-  ]) {
-    const directory = path.join(root, workspace);
-    const manifestFile = path.join(directory, 'package.json');
-    const before = fs.readFileSync(manifestFile, 'utf8');
-    const manifest = JSON.parse(before);
-    const file = path.join(archives, `${name}.tgz`);
-    try {
-      runYarn(['workspace', manifest.name, 'build']);
-      runYarn(['workspace', manifest.name, 'pack', '--out', file]);
-    } finally {
-      if (fs.readFileSync(manifestFile, 'utf8') !== before)
-        fs.writeFileSync(manifestFile, before);
-    }
-    artifacts[manifest.name] = { file, sha256: sha256(file) };
+  const bundleDirectory = path.join(consumer, 'radius-plugin-bundle');
+  if (suppliedBundle) {
+    verifyPluginInstallBundle(suppliedBundle);
+    fs.cpSync(suppliedBundle, bundleDirectory, { recursive: true });
+  } else {
+    const built = buildPluginInstallBundle(
+      root,
+      path.join(consumer, 'bundle-build'),
+      args => runYarn(args),
+    );
+    fs.mkdirSync(bundleDirectory);
+    run('tar', ['-xzf', built.archive, '-C', bundleDirectory]);
   }
-  for (const [name, archive] of [
-    ['@radius-project/core', candidate.core],
-    ['@radius-project/graph-react', candidate.graphReact],
-  ] as const) {
-    const file = path.join(archives, path.basename(archive.path));
-    fs.copyFileSync(path.resolve(candidateDirectory, archive.path), file);
-    artifacts[name] = { file, sha256: sha256(file) };
-  }
+  const bundle = verifyPluginInstallBundle(
+    bundleDirectory,
+    fullMatrix ? source.revision : undefined,
+  );
+  const bundleIdentity = {
+    ...bundle,
+    manifestSha256: bundleFileSha256(path.join(bundleDirectory, 'bundle.json')),
+  };
+  const settings = pluginInstallSettings(bundle);
+  const candidateDirectory = path.join(bundleDirectory, 'archives');
+  const receiptPath = path.join(candidateDirectory, 'candidate.json');
+  const candidate: SharedLibraryCandidate = JSON.parse(
+    fs.readFileSync(receiptPath, 'utf8'),
+  );
+  verifySharedLibraryCandidate(candidate, candidateDirectory);
+  for (const [name, artifact] of Object.entries(bundle.packages))
+    artifacts[name] = {
+      file: path.join(bundleDirectory, artifact.path),
+      sha256: artifact.sha256,
+    };
   const dependencies: Record<string, string> = {};
   const packageNames = new Set([
     '@backstage/app-defaults',
@@ -162,6 +212,7 @@ try {
     '@backstage/plugin-kubernetes',
     '@backstage/theme',
     '@material-ui/core',
+    '@types/jest',
     '@types/react',
     '@types/react-dom',
     'react',
@@ -177,9 +228,9 @@ try {
     dependencies[name] = installedPackage(root, name).manifest.version;
   }
   for (const [name, artifact] of Object.entries(artifacts)) {
-    dependencies[name] = `file:./archives/${path.basename(artifact.file)}`;
+    dependencies[name] =
+      `file:./${path.relative(consumer, artifact.file).replaceAll('\\', '/')}`;
   }
-  fs.copyFileSync(receiptPath, path.join(archives, 'candidate.json'));
   fs.writeFileSync(
     path.join(consumer, 'tuple.json'),
     `${JSON.stringify(
@@ -196,6 +247,7 @@ try {
         consumer,
         dependencies,
         artifacts,
+        bundle: bundleIdentity,
       },
       null,
       2,
@@ -203,15 +255,24 @@ try {
   );
   const resolutions = {
     ...repositoryManifest.resolutions,
-    '@radapp.io/rad-components': dependencies['@radapp.io/rad-components'],
-    '@radius-project/core': dependencies['@radius-project/core'],
-    '@radius-project/graph-react': dependencies['@radius-project/graph-react'],
+    ...settings.root.resolutions,
+    '@backstage/core-app-api': dependencies['@backstage/core-app-api'],
     '@types/react': dependencies['@types/react'],
     '@types/react-dom': dependencies['@types/react-dom'],
   };
+  const rootDependencies = { ...dependencies };
+  if (!fullMatrix) {
+    delete rootDependencies['@internal/plugin-radius'];
+    const app = path.join(consumer, 'packages', 'app');
+    fs.mkdirSync(app, { recursive: true });
+    fs.writeFileSync(
+      path.join(app, 'package.json'),
+      `${JSON.stringify({ name: 'radius-portal-app', private: true, ...settings.app }, null, 2)}\n`,
+    );
+  }
   fs.writeFileSync(
     path.join(consumer, 'package.json'),
-    `${JSON.stringify({ name: 'radius-installed-host', private: true, packageManager: repositoryManifest.packageManager, dependencies, resolutions, ...(fullMatrix ? { workspaces: ['packages/*'] } : {}) }, null, 2)}\n`,
+    `${JSON.stringify({ name: 'radius-installed-host', private: true, packageManager: repositoryManifest.packageManager, dependencies: rootDependencies, resolutions, workspaces: ['packages/*'] }, null, 2)}\n`,
   );
   fs.writeFileSync(
     path.join(consumer, '.yarnrc.yml'),
@@ -238,7 +299,9 @@ try {
           name === '@internal/app'
             ? 'workspace:*'
             : artifacts[name]
-              ? `file:../../archives/${path.basename(artifacts[name].file)}`
+              ? name === '@internal/plugin-radius'
+                ? settings.app.dependencies['@internal/plugin-radius']
+                : `file:../../${path.relative(consumer, artifacts[name].file).replaceAll('\\', '/')}`
               : dependencies[name],
         ]),
       );
@@ -272,11 +335,12 @@ try {
     candidateDirectory,
     consumer,
   );
-  assertCandidateResolution(consumer);
-  const react = assertInstalledReact18(consumer);
+  const app = path.join(consumer, 'packages', 'app');
+  assertCandidateResolution(consumer, app);
+  const react = assertInstalledReact18(consumer, app);
   fs.cpSync(
     path.join(root, 'plugins', 'plugin-radius', 'fixtures'),
-    path.join(consumer, 'fixture'),
+    path.join(app, 'fixture'),
     { recursive: true },
   );
   run(
@@ -296,9 +360,9 @@ try {
       '--jsx',
       'react',
       '--allowSyntheticDefaultImports',
-      'fixture/declarations.ts',
-      'fixture/legacy.tsx',
-      'fixture/native.tsx',
+      'packages/app/fixture/declarations.ts',
+      'packages/app/fixture/legacy.tsx',
+      'packages/app/fixture/native.tsx',
     ],
     consumer,
   );
@@ -344,6 +408,7 @@ try {
   run(process.execPath, [
     path.join(root, 'scripts', 'observe-shared-graph.ts'),
     consumer,
+    app,
   ]);
   let backendImage = process.env.QUALIFICATION_CONTAINER_IMAGE;
   if (fullMatrix) {
@@ -400,12 +465,8 @@ try {
           `io.radius.qualification.plugin-sha256=${artifacts['@internal/plugin-radius'].sha256}`,
           '--label',
           `io.radius.qualification.backend-sha256=${sha256(path.join(consumer, 'packages', 'backend', 'src', 'createRadiusBackend.ts'))}`,
-          ...(process.env.QUALIFICATION_SOURCE_REVISION
-            ? [
-                '--label',
-                `org.opencontainers.image.revision=${process.env.QUALIFICATION_SOURCE_REVISION}`,
-              ]
-            : []),
+          '--label',
+          `org.opencontainers.image.revision=${source.revision}`,
           '.',
         ],
         consumer,
@@ -460,6 +521,11 @@ try {
       },
     );
   }
+  assert.deepEqual(
+    qualificationSource(root, source.revision),
+    source,
+    'Qualification source changed during the run',
+  );
   fs.writeFileSync(
     path.join(consumer, 'qualification.json'),
     `${JSON.stringify(
@@ -489,9 +555,11 @@ try {
         compiler: dependencies.typescript,
         entries: ['@internal/plugin-radius', '@internal/plugin-radius/alpha'],
         backendImage: backendImage ?? null,
-        sourceRevision: process.env.QUALIFICATION_SOURCE_REVISION ?? null,
+        sourceRevision: source.revision,
+        sourceTree: source.tree,
         dependencies,
         artifacts,
+        bundle: bundleIdentity,
         shared,
         react,
       },
@@ -509,7 +577,9 @@ try {
 } finally {
   if (consumer !== recordDirectory) {
     for (const name of [
-      'archives',
+      'radius-plugin-bundle',
+      'bundle-build.tar.gz',
+      'bundle-build.tar.gz.sha256',
       'fixture',
       'package.json',
       'yarn.lock',

@@ -4,6 +4,7 @@
   "repository": "git@github.com/radius-project/dashboard.git",
   "author": "The Radius Authors",
   "private": true,
+  "license": "Apache-2.0",
   "packageManager": "yarn@4.18.1",
   "engines": {
     "node": "24"
@@ -22,7 +23,11 @@
     "test": "backstage-cli repo test",
     "test:all": "yarn test:release-images && yarn test:qualification-runners && backstage-cli repo test --coverage",
     "test:release-images": "node --test scripts/release-image.test.ts",
-    "test:qualification-runners": "node --test scripts/qualify-plugin-host.test.ts scripts/shared-library-candidate.test.ts scripts/installed-host.test.ts",
+    "test:qualification-runners": "node --test scripts/qualify-plugin-host.test.ts scripts/shared-library-candidate.test.ts scripts/installed-host.test.ts scripts/plugin-install-bundle.test.ts",
+    "bundle:plugin": "node scripts/plugin-install-bundle.ts",
+    "test:plugin-bundle": "node --test scripts/plugin-install-bundle.test.ts",
+    "test:ci-policy": "node --test scripts/ci-policy.test.ts scripts/consumer-policy.test.ts",
+    "verify:consumer": "node scripts/consumer-policy.ts",
     "verify:shared-candidate": "node scripts/shared-library-candidate.ts",
     "test:e2e": "playwright test",
     "test:e2e:standalone": "node scripts/qualify-standalone-host.ts",
@@ -59,6 +64,7 @@
     "typescript": "~6.0.3"
   },
   "resolutions": {
+    "@mui/material": "^5.12.2",
     "@radius-project/core": "file:./vendor/shared-libraries/radius-project-core-0.1.0-main-04d780b72f7e.tgz",
     "@radius-project/graph-react": "file:./vendor/shared-libraries/radius-project-graph-react-0.1.0-main-04d780b72f7e.tgz",
     "@types/react": "^18",
