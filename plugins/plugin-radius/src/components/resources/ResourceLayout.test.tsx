@@ -1,8 +1,11 @@
 import React from 'react';
+import { Route } from 'react-router-dom';
+import { FlatRoutes } from '@backstage/core-app-api';
 import { renderInTestApp } from '@backstage/test-utils';
 import { screen } from '@testing-library/react';
 import { ResourceLayout } from './ResourceLayout';
 import { Resource } from '../../resources';
+import { resourcePageRouteRef } from '../../routes';
 
 const resource = {
   id: '/planes/radius/local/resourceGroups/default/providers/Applications.Core/containers/frontend',
@@ -46,14 +49,24 @@ describe('ResourceLayout', () => {
 
   it('LY-04: uses the supplied resource rather than an unrelated host URL', async () => {
     await renderInTestApp(
-      <ResourceLayout
-        resource={{
-          ...resource,
-          name: 'backend',
-          type: 'Radius.Compute/containers',
-        }}
-      />,
+      <FlatRoutes>
+        <Route
+          path="/resource/:group/:namespace/:type/:name"
+          element={
+            <ResourceLayout
+              resource={{
+                ...resource,
+                name: 'backend',
+                type: 'Radius.Compute/containers',
+              }}
+            />
+          }
+        />
+      </FlatRoutes>,
       {
+        mountedRoutes: {
+          '/resource/:group/:namespace/:type/:name': resourcePageRouteRef,
+        },
         routeEntries: [
           '/resource/default/Applications.Core/applications/other-app',
         ],
@@ -65,6 +78,7 @@ describe('ResourceLayout', () => {
         'Displaying details for Radius.Compute/containers: backend',
       ),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/other-app/)).not.toBeInTheDocument();
     expect(screen.queryByText(/undefined/)).not.toBeInTheDocument();
   });
 });
