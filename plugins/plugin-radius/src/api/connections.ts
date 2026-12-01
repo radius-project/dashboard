@@ -41,6 +41,7 @@ export class RadiusConnectionStore implements RadiusConnections {
   private state: RadiusConnectionState = { connections: [], loaded: false };
   private readonly listeners = new Set<() => void>();
   private pending?: Promise<void>;
+  private confirmedSelectionKey?: string;
 
   constructor(
     private readonly discover: () => Promise<readonly RadiusConnection[]>,
@@ -62,10 +63,12 @@ export class RadiusConnectionStore implements RadiusConnections {
   private update(state: RadiusConnectionState, automaticSelection = false) {
     if (
       JSON.stringify(this.state.selected) !== JSON.stringify(state.selected) ||
-      this.state.selectionKey !== state.selectionKey ||
-      this.state.error?.message !== state.error?.message
+      this.state.selectionKey !== state.selectionKey
     ) {
       this.invalidate(automaticSelection, state.error);
+    }
+    if (state.selected) {
+      this.confirmedSelectionKey = connectionKey(state.selected);
     }
     this.state = state;
     this.listeners.forEach(listener => listener());
@@ -79,13 +82,20 @@ export class RadiusConnectionStore implements RadiusConnections {
       ...this.state,
       selectionKey,
       selected,
-      error: selected
-        ? undefined
-        : new Error(
-            'The selected Radius connection is not available. Select another connection or ask your administrator to restore it.',
-          ),
+      error:
+        selected || !this.state.loaded
+          ? undefined
+          : this.unavailableSelection(selectionKey),
     });
   };
+
+  private unavailableSelection(key: string) {
+    const reason =
+      key === this.confirmedSelectionKey ? 'was removed' : 'is not available';
+    return new Error(
+      `The selected Radius connection ${reason}. Select another connection or ask your administrator to restore it.`,
+    );
+  }
 
   refresh = (): Promise<void> => {
     if (!this.pending) {
@@ -106,9 +116,7 @@ export class RadiusConnectionStore implements RadiusConnections {
                 'No Radius connections are available. Ask your administrator to configure a Kubernetes cluster and Radius plane, then refresh connections.',
               );
             } else if (selectionKey && !selected) {
-              error = new Error(
-                'The selected Radius connection was removed. Select another connection or ask your administrator to restore it.',
-              );
+              error = this.unavailableSelection(selectionKey);
             }
             this.update(
               {

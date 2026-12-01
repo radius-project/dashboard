@@ -114,7 +114,7 @@ async function setup(
       </ApiContext.Provider>
       <LocationProbe />
     </TestApiProvider>,
-    { routeEntries: [initial] },
+    { routeEntries: ['/previous', initial] },
   );
   return { api, kube };
 }
@@ -161,6 +161,17 @@ it('CN-01 / CN-07: auto-selects only a sole connection and writes refresh-safe i
   ).toBe(connectionKey(second));
 });
 
+it('replaces an unscoped entry on first selection so Back reaches the prior page', async () => {
+  await setup();
+  await screen.findByText('Select a Radius connection to load resources.');
+  await choose('same-cluster / radius/first');
+  await screen.findByText('first:first app:0');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  await waitFor(() =>
+    expect(screen.getByTestId('location').textContent).toMatch(/^\/previous\?/),
+  );
+});
+
 it('CN-07: opens a direct connection link without using the first plane', async () => {
   const { kube } = await setup(
     `/resources/app?radiusConnection=${encodeURIComponent(connectionKey(second))}`,
@@ -198,7 +209,7 @@ it('keeps content and links in sync when the host changes the shared selection',
 it('CN-08: blocks unknown links until the user chooses an available connection', async () => {
   const { kube } = await setup('/resources/app?radiusConnection=missing');
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'connection was removed',
+    'connection is not available',
   );
   expect(kube.proxy).not.toHaveBeenCalled();
   await choose('same-cluster / radius/second');
@@ -304,4 +315,32 @@ it('loads only operator-configured cluster/plane pairs from host config', () => 
     { connectionId: 'same-cluster', plane: { type: 'radius', name: 'team' } },
   ]);
   expect(configuredConnections(new ConfigReader({}))).toBeUndefined();
+});
+
+it('defers validation of a selected key until discovery and keeps unknown-key errors stable', async () => {
+  let release!: (connections: (typeof first)[]) => void;
+  const invalidate = jest.fn();
+  const store = new RadiusConnectionStore(
+    () =>
+      new Promise(resolve => {
+        release = resolve;
+      }),
+    invalidate,
+  );
+  const pending = store.refresh();
+  store.select(connectionKey(second));
+  expect(store.getSnapshot().error).toBeUndefined();
+  release([first, second]);
+  await pending;
+  expect(store.getSnapshot().selected).toEqual(second);
+  expect(store.getSnapshot().error).toBeUndefined();
+  store.select('missing');
+  const error = store.getSnapshot().error;
+  expect(error?.message).toContain('is not available');
+  const invalidations = invalidate.mock.calls.length;
+  const refreshed = store.refresh();
+  release([first, second]);
+  await refreshed;
+  expect(store.getSnapshot().error).toEqual(error);
+  expect(invalidate).toHaveBeenCalledTimes(invalidations);
 });

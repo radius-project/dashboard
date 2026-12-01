@@ -717,10 +717,38 @@ describe('shared query client through the Backstage transport', () => {
     );
     api.connections.select('unknown');
     await expect(api.getResourceById({ id: applicationId })).rejects.toThrow(
-      'connection was removed',
+      'connection is not available',
     );
     expect(kube.proxy).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    [
+      'empty',
+      'No Radius connections are available. Ask your administrator to configure a Kubernetes cluster and Radius plane, then refresh connections.',
+    ],
+    [
+      'forbidden',
+      'Could not load Radius connections. Refresh connections or check your host access. Forbidden',
+    ],
+  ])(
+    'reports stable initial discovery errors for %s results',
+    async (failure, message) => {
+      const kube = host();
+      if (failure === 'empty') {
+        kube.getClusters.mockResolvedValue([]);
+      } else {
+        kube.getClusters.mockRejectedValue(new Error('Forbidden'));
+      }
+      const api = new RadiusApiImpl(kube);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await expect(
+          api.getResourceById({ id: applicationId }),
+        ).rejects.toEqual(new Error(message));
+      }
+      expect(kube.proxy).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['removal', 'discovery failure'])(
     'CN-08: the first read recovers the retained connection after %s',

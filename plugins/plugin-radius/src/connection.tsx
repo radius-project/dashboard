@@ -118,7 +118,7 @@ function SelectedConnection({
     const query = new URLSearchParams(location.search);
     query.set(parameter, key);
     connections.select(key);
-    navigate({ ...location, search: `?${query}` });
+    navigate({ ...location, search: `?${query}` }, { replace: !requested });
   };
 
   const ready =
