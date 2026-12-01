@@ -140,6 +140,7 @@ function attestationDescriptor() {
 }
 
 type ScenarioOptions = {
+  architecture?: 'amd64' | 'arm64';
   present?: boolean;
   remote?: Metadata;
   local?: Metadata;
@@ -153,6 +154,7 @@ type ScenarioOptions = {
 };
 
 function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
+  const reference = `${repository}:${version}${options.architecture ? `-${options.architecture}` : ''}`;
   let present = options.present ?? false;
   let remote = options.remote ?? metadata(version, 'original-published-build');
   let local = options.local ?? metadata(version);
@@ -178,7 +180,7 @@ function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
         'imagetools',
         'inspect',
         '--raw',
-        `${repository}:${version}`,
+        reference,
       ]);
       if (options.queryError) {
         return { status: 1, stdout: '', stderr: options.queryError };
@@ -189,17 +191,11 @@ function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
             status: 1,
             stdout: '',
             stderr:
-              options.missingMessage ??
-              `ERROR: ${repository}:${version}: not found\n`,
+              options.missingMessage ?? `ERROR: ${reference}: not found\n`,
           };
     }
     if (args[0] === 'manifest') {
-      assert.deepEqual(args, [
-        'manifest',
-        'inspect',
-        '--verbose',
-        `${repository}:${version}`,
-      ]);
+      assert.deepEqual(args, ['manifest', 'inspect', '--verbose', reference]);
       assert.ok(present, 'Members are inspected only for an existing tag');
       if (options.memberError) {
         return { status: 1, stdout: '', stderr: options.memberError };
@@ -215,7 +211,12 @@ function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
       return ok(JSON.stringify([args[2] === builtImage ? local : remote]));
     }
     if (args[0] === 'pull') {
-      assert.deepEqual(args, ['pull', '--platform', 'linux/amd64', pinned]);
+      assert.deepEqual(args, [
+        'pull',
+        '--platform',
+        `linux/${options.architecture ?? 'amd64'}`,
+        pinned,
+      ]);
       return ok();
     }
     if (args[0] === 'tag' && args[1] === pinned) {
@@ -224,7 +225,7 @@ function scenario(version = '0.60.0', options: ScenarioOptions = {}) {
       return ok();
     }
     if (args[0] === 'push') {
-      assert.equal(args[1], `${repository}:${version}`);
+      assert.equal(args[1], reference);
       present = !options.missingAfterPush;
       remote = local;
       return ok();
@@ -382,6 +383,228 @@ for (const entry of [
       );
       assert.equal(dockerCalls(state, 'push').length, 0);
     }
+  });
+}
+
+for (const architecture of ['amd64', 'arm64'] as const) {
+  test(`${architecture}: build, stage and reuse the immutable platform tag`, () => {
+    const image = metadata('0.60.0');
+    image.Architecture = architecture;
+    if (architecture === 'arm64') {
+      image.Variant = 'v8';
+    }
+    const manifest = manifestDescriptor();
+    manifest.Descriptor.platform.architecture = architecture;
+    const state = scenario('0.60.0', {
+      architecture,
+      local: image,
+      remote: image,
+      manifest,
+    });
+    const env = { ...releaseEnv(), RELEASE_ARCH: architecture };
+    runReleaseImage('build', env, state.run, state.log);
+    runReleaseImage('stage', env, state.run, state.log);
+    runReleaseImage('build', env, state.run, state.log);
+    assert.deepEqual(dockerCalls(state, 'build')[0].slice(-2), [
+      '--platform',
+      `linux/${architecture}`,
+    ]);
+    assert.equal(dockerCalls(state, 'build').length, 1);
+    assert.deepEqual(dockerCalls(state, 'push'), [
+      ['push', `${repository}:0.60.0-${architecture}`],
+    ]);
+    assert.deepEqual(dockerCalls(state, 'tag').at(-1), [
+      'tag',
+      pinned,
+      builtImage,
+    ]);
+  });
+}
+
+test('unsupported release architectures fail before invoking Docker', () => {
+  const state = scenario();
+  assert.throws(
+    () =>
+      runReleaseImage(
+        'build',
+        { ...releaseEnv(), RELEASE_ARCH: 's390x' },
+        state.run,
+      ),
+    /Unsupported RELEASE_ARCH/,
+  );
+  assert.equal(state.calls.length, 0);
+});
+
+test('ARM64 pull request builds verify the native image without publishing', () => {
+  const image = metadata('pr-123');
+  image.Architecture = 'arm64';
+  const state = scenario('pr-123', { local: image });
+  const env = { REL_VERSION: 'pr-123', RELEASE_ARCH: 'arm64' };
+  runReleaseImage('build', env, state.run, state.log);
+  assert.equal(dockerCalls(state, 'buildx').length, 0);
+  assert.equal(dockerCalls(state, 'push').length, 0);
+  image.Variant = 'v9';
+  assert.throws(
+    () => runReleaseImage('build', env, state.run, state.log),
+    /platform is .*expected linux\/arm64/,
+  );
+});
+
+type PublicationOptions = {
+  existing?: boolean;
+  missingArm?: boolean;
+  conflictingArm?: boolean;
+  finalPlatforms?: string[];
+  missingAfterCreate?: boolean;
+  queryError?: boolean;
+  createError?: boolean;
+};
+
+function publicationScenario(options: PublicationOptions = {}) {
+  const reference = `${repository}:0.60.0`;
+  const digests = { amd64: digest, arm64: `sha256:${'a'.repeat(64)}` };
+  let published = options.existing ?? false;
+  const creates: string[][] = [];
+  const run: CommandRunner = (command, args) => {
+    const ok = (value: unknown = ''): CommandResult => ({
+      status: 0,
+      stdout: typeof value === 'string' ? value : JSON.stringify(value),
+      stderr: '',
+    });
+    if (command === 'git') {
+      return git(args);
+    }
+    assert.equal(command, 'docker');
+    if (args.slice(0, 3).join(' ') === 'buildx imagetools create') {
+      creates.push(args);
+      if (options.createError) {
+        return { status: 1, stdout: '', stderr: 'registry write denied' };
+      }
+      assert.deepEqual(args.slice(3), [
+        '--tag',
+        reference,
+        `${repository}@${digests.amd64}`,
+        `${repository}@${digests.arm64}`,
+      ]);
+      published = !options.missingAfterCreate;
+      return ok();
+    }
+    if (args.slice(0, 3).join(' ') === 'buildx imagetools inspect') {
+      const target = args[4];
+      if (options.queryError) {
+        return { status: 1, stdout: '', stderr: 'unauthorized' };
+      }
+      return (
+        target === reference
+          ? published
+          : !(target.endsWith('-arm64') && options.missingArm)
+      )
+        ? ok('{}')
+        : { status: 1, stdout: '', stderr: `ERROR: ${target}: not found` };
+    }
+    if (args[0] === 'manifest') {
+      const target = args[3];
+      const architectures =
+        target === reference
+          ? (options.finalPlatforms ?? ['amd64', 'arm64'])
+          : [target.endsWith('-arm64') ? 'arm64' : 'amd64'];
+      return ok(
+        architectures.map(architecture => ({
+          Descriptor: {
+            ...manifestDescriptor().Descriptor,
+            digest: digests[architecture as keyof typeof digests] ?? digest,
+            platform: { os: 'linux', architecture },
+          },
+        })),
+      );
+    }
+    const architecture =
+      args[2] === `${repository}@${digests.arm64}` ||
+      args[3] === `${repository}@${digests.arm64}`
+        ? 'arm64'
+        : 'amd64';
+    if (args[0] === 'pull') {
+      assert.deepEqual(args, [
+        'pull',
+        '--platform',
+        `linux/${architecture}`,
+        `${repository}@${digests[architecture]}`,
+      ]);
+      return ok();
+    }
+    assert.deepEqual(args.slice(0, 2), ['image', 'inspect']);
+    const image = metadata('0.60.0');
+    image.Architecture = architecture;
+    if (architecture === 'arm64' && options.conflictingArm) {
+      image.Config.Labels[revisionLabel] = 'wrong-revision';
+    }
+    return ok([image]);
+  };
+  return { run, creates };
+}
+
+test('publish both validated platform digests, then reuse the complete release on retry', () => {
+  const state = publicationScenario();
+  runReleaseImage('publish', releaseEnv(), state.run, () => {});
+  assert.equal(state.creates.length, 1);
+  runReleaseImage('publish', releaseEnv(), state.run, () => {});
+  assert.equal(state.creates.length, 1);
+});
+
+for (const entry of [
+  {
+    name: 'missing ARM64 image',
+    options: { missingArm: true },
+    error: /both validated images are required/,
+  },
+  {
+    name: 'conflicting ARM64 provenance',
+    options: { conflictingArm: true },
+    error: /refusing to replace/,
+  },
+  {
+    name: 'registry query failure',
+    options: { queryError: true },
+    error: /Cannot query/,
+  },
+  {
+    name: 'legacy single-platform release',
+    options: { existing: true, finalPlatforms: ['amd64'] },
+    error: /expected platforms/,
+  },
+  {
+    name: 'duplicate platform',
+    options: { existing: true, finalPlatforms: ['amd64', 'amd64'] },
+    error: /expected platforms/,
+  },
+  {
+    name: 'extra platform',
+    options: { existing: true, finalPlatforms: ['amd64', 'arm64', 's390x'] },
+    error: /expected platforms/,
+  },
+]) {
+  test(`multi-platform publication refuses ${entry.name} without writing a release`, () => {
+    const state = publicationScenario(entry.options);
+    assert.throws(
+      () => runReleaseImage('publish', releaseEnv(), state.run, () => {}),
+      entry.error,
+    );
+    assert.equal(state.creates.length, 0);
+  });
+}
+
+for (const options of [
+  { missingAfterCreate: true },
+  { createError: true },
+  { finalPlatforms: ['amd64'] },
+]) {
+  test(`failed multi-platform publication cannot report success: ${JSON.stringify(options)}`, () => {
+    const state = publicationScenario(options);
+    assert.throws(
+      () => runReleaseImage('publish', releaseEnv(), state.run, () => {}),
+      /missing after publication|registry write denied|expected platforms/,
+    );
+    assert.equal(state.creates.length, 1);
   });
 }
 
@@ -762,7 +985,7 @@ test('the CLI rejects unknown commands without attempting a build', () => {
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /Usage: node scripts\/release-image.ts <build\|stage>/,
+    /Usage: node scripts\/release-image.ts <build\|stage\|publish>/,
   );
 });
 
@@ -1245,6 +1468,34 @@ test('the actual build chain, offline CI tests, validation gates, and edge publi
   );
   assert.match(workflow, /- name: Build Image\s+run: yarn run build-image/);
   assert.match(workflow, /run: node scripts\/release-image.ts stage/);
+  const containerJob = workflow
+    .split('\n  build-and-publish-container:')[1]
+    .split('\n  publish-release-image:')[0];
+  assert.match(
+    containerJob,
+    /arch: .*github\.event_name == 'pull_request'.*\["amd64","arm64"\].*\["amd64"\]/,
+  );
+  assert.match(
+    containerJob,
+    /runs-on: .*matrix\.arch == 'arm64' && 'ubuntu-24.04-arm'/,
+  );
+  assert.match(containerJob, /RELEASE_ARCH: \$\{\{ matrix\.arch \}\}/);
+  assert.match(containerJob, /group: dashboard-container-.*matrix\.arch/);
+  assert.match(
+    containerJob,
+    /- name: Qualify image rollback\s+if: \$\{\{ matrix\.arch == 'amd64' \}\}/,
+  );
+  const publisher = workflow
+    .split('\n  publish-release-image:')[1]
+    .split('\n  attest-release-image:')[0];
+  assert.match(publisher, /needs: build-and-publish-container/);
+  assert.match(publisher, /run: node scripts\/release-image.ts publish/);
+  assert.doesNotMatch(publisher, /RELEASE_ARCH:/);
+  assert.match(workflow, /needs: publish-release-image/);
+  assert.match(
+    workflow,
+    /subject-digest: \$\{\{ needs\.publish-release-image\.outputs\.release-digest \}\}/,
+  );
   assert.doesNotMatch(workflow, /REL_CHANNEL/);
   assert.match(
     workflow,

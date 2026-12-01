@@ -627,11 +627,17 @@ image alone does not promote a release.
 Full release versions must match the source `v` tag and be valid Docker tags; SemVer
 build metadata containing `+` is rejected rather than silently rewritten.
 
+Release builds use native AMD64 and ARM64 runners. Pull requests test both runners;
+`main` continues to publish the AMD64-only `edge` image. Each release runner builds
+and tests its own image, including native dependencies installed by the Dockerfile,
+then stages an immutable `<version>-amd64` or `<version>-arm64` tag. The pinned
+rollback image is checked only on AMD64.
+
 Before building a release, `scripts/release-image.ts` resolves only the top-level
-full-version tag with `docker buildx imagetools inspect --raw`; only that tag's
+platform tag with `docker buildx imagetools inspect --raw`; only that tag's
 explicit not-found response permits a new build.
 If it already exists, the helper pulls its immutable manifest digest, verifies both
-provenance labels and the single `linux/amd64` platform, and reuses that image for
+provenance labels and the runner's platform, and reuses that image for
 the existing container E2E tests and image analysis. Matching output is reused even
 if a rebuild would have a different image ID. Well-formed `unknown/unknown` BuildKit
 attestation descriptors in an index do not count as runnable platforms. Reuse
@@ -641,7 +647,14 @@ or version, other platform sets, malformed metadata, missing index members, or
 registry query errors fail the job; they do not authorize overwriting an existing tag.
 
 After validation, staging checks the registry again before pushing a missing
-full-version tag and verifies the published metadata. Runs for the same release tag
+platform tag and verifies the published metadata. A separate job waits for both
+platform jobs to pass. It checks both staged images against the source revision
+and version, then creates the full-version tag from their immutable digests.
+This tag contains exactly `linux/amd64` and `linux/arm64`. Both platforms must pass
+metadata checks after publication. An existing full-version tag is reused only
+if both images match; an older AMD64-only tag is not extended or overwritten.
+
+Runs for the same release tag and platform, and full-version publication jobs,
 are serialized without cancellation. Registry tags do not support a client-side
 atomic create-only operation, so release-version writes must remain exclusive to
 this workflow; the Radius finalizer writes channel aliases and `latest` instead. An existing
@@ -649,7 +662,7 @@ conflicting release requires investigation, not deletion or an automatic overwri
 The independently published `main`/`edge` path is outside the release transaction.
 
 After staging, the separate `Attest Release Image` job signs SLSA build provenance
-for the full-version tag's digest with `actions/attest`. Only that job can request
+for the full-version multi-platform index digest with `actions/attest`. Only that job can request
 the OIDC signing token, so build and test dependencies never receive it. Rerunning a
 release build signs the same digest again, which is harmless. To verify a release:
 

@@ -6,7 +6,7 @@ const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const repository = 'ghcr.io/radius-project/dashboard';
 const revisionLabel = 'org.opencontainers.image.revision';
 const versionLabel = 'org.opencontainers.image.version';
-const releasePlatform = 'linux/amd64';
+const releasePlatforms = ['linux/amd64', 'linux/arm64'];
 const manifestTypes = new Set([
   'application/vnd.docker.distribution.manifest.v2+json',
   'application/vnd.oci.image.manifest.v1+json',
@@ -70,6 +70,14 @@ function platform(metadata: unknown): string {
   const os = requiredString(metadata, 'os');
   const architecture = requiredString(metadata, 'architecture');
   if (
+    os === 'linux' &&
+    architecture === 'arm64' &&
+    record(metadata) &&
+    metadata.variant === 'v8'
+  ) {
+    return 'linux/arm64';
+  }
+  if (
     record(metadata) &&
     metadata.variant !== undefined &&
     metadata.variant !== ''
@@ -85,7 +93,7 @@ function verifyImage(
   run: CommandRunner,
   image: string,
   expected: Provenance,
-  release: boolean,
+  releasePlatform?: string,
 ): void {
   const inspected: unknown = JSON.parse(
     checked(run, 'docker', ['image', 'inspect', image]),
@@ -115,7 +123,7 @@ function verifyImage(
     architecture: metadata.Architecture,
     variant: metadata.Variant,
   });
-  if (release && actualPlatform !== releasePlatform) {
+  if (releasePlatform && actualPlatform !== releasePlatform) {
     throw new Error(
       `${image}: platform is ${actualPlatform}, expected ${releasePlatform}`,
     );
@@ -169,6 +177,8 @@ function existingRelease(
   run: CommandRunner,
   reference: string,
   expected: Provenance,
+  releasePlatform = 'linux/amd64',
+  expectedPlatforms = [releasePlatform],
 ): string | undefined {
   if (!releaseExists(run, reference)) {
     return undefined;
@@ -178,7 +188,7 @@ function existingRelease(
     checked(run, 'docker', ['manifest', 'inspect', '--verbose', reference]),
   );
   const entries = Array.isArray(manifest) ? manifest : [manifest];
-  const runnableDigests: string[] = [];
+  const runnableDigests = new Map<string, string>();
   for (const entry of entries) {
     if (!record(entry) || !record(entry.Descriptor)) {
       throw new Error(`${reference}: invalid image manifest descriptor`);
@@ -195,32 +205,38 @@ function existingRelease(
     const declaredPlatform =
       Array.isArray(manifest) || descriptor.platform !== undefined
         ? platform(descriptor.platform)
-        : undefined;
+        : releasePlatform;
     // BuildKit attestation manifests are not runnable platforms. Validate their
     // descriptors before filtering; reuse never rewrites the original index.
     if (Array.isArray(manifest) && declaredPlatform === 'unknown/unknown') {
       continue;
     }
     if (
-      declaredPlatform !== undefined &&
-      declaredPlatform !== releasePlatform
+      !expectedPlatforms.includes(declaredPlatform) ||
+      runnableDigests.has(declaredPlatform)
     ) {
-      throw new Error(`${reference}: expected platform ${releasePlatform}`);
+      throw new Error(
+        `${reference}: expected platforms ${expectedPlatforms.join(', ')}`,
+      );
     }
-    runnableDigests.push(digest);
+    runnableDigests.set(declaredPlatform, digest);
   }
-  if (runnableDigests.length !== 1) {
-    throw new Error(`${reference}: expected a single ${releasePlatform} image`);
+  if (runnableDigests.size !== expectedPlatforms.length) {
+    throw new Error(
+      `${reference}: expected platforms ${expectedPlatforms.join(', ')}`,
+    );
   }
 
-  const pinned = `${repository}@${runnableDigests[0]}`;
-  checked(run, 'docker', ['pull', '--platform', releasePlatform, pinned], true);
-  verifyImage(run, pinned, expected, true);
-  return pinned;
+  for (const [imagePlatform, digest] of runnableDigests) {
+    const pinned = `${repository}@${digest}`;
+    checked(run, 'docker', ['pull', '--platform', imagePlatform, pinned], true);
+    verifyImage(run, pinned, expected, imagePlatform);
+  }
+  return `${repository}@${runnableDigests.get(releasePlatform)}`;
 }
 
 export function runReleaseImage(
-  action: 'build' | 'stage',
+  action: 'build' | 'stage' | 'publish',
   env: NodeJS.ProcessEnv = process.env,
   run: CommandRunner = runCommand,
   log: (message: string) => void = console.log,
@@ -233,10 +249,26 @@ export function runReleaseImage(
       'REL_VERSION must be nonempty and have no surrounding whitespace',
     );
   }
-  const reference = release
+  const architecture = env.RELEASE_ARCH;
+  if (
+    architecture !== undefined &&
+    architecture !== 'amd64' &&
+    architecture !== 'arm64'
+  ) {
+    throw new Error(`Unsupported RELEASE_ARCH: ${architecture}`);
+  }
+  const releasePlatform = `linux/${architecture ?? 'amd64'}`;
+  const fullReference = release
     ? releaseReference(version, env.GITHUB_REF)
     : undefined;
-  if (action === 'stage' && !reference) {
+  const reference =
+    fullReference && architecture
+      ? `${fullReference}-${architecture}`
+      : fullReference;
+  if (reference && reference.slice(repository.length + 1).length > 128) {
+    throw new Error('Release image tag exceeds 128 characters');
+  }
+  if ((action === 'stage' || action === 'publish') && !reference) {
     throw new Error('Release staging requires CI_PUBLISH_RELEASE=true');
   }
 
@@ -247,9 +279,80 @@ export function runReleaseImage(
   }
   const expected = { revision, version };
 
+  if (action === 'publish' && fullReference) {
+    if (architecture !== undefined) {
+      throw new Error('Multi-platform publication must not set RELEASE_ARCH');
+    }
+    if (
+      existingRelease(
+        run,
+        fullReference,
+        expected,
+        releasePlatform,
+        releasePlatforms,
+      )
+    ) {
+      log(
+        `Keeping immutable multi-platform release ${fullReference}; no push needed`,
+      );
+      return;
+    }
+    const sources = releasePlatforms.map(imagePlatform => {
+      const arch = imagePlatform.split('/')[1];
+      const source = existingRelease(
+        run,
+        `${fullReference}-${arch}`,
+        expected,
+        imagePlatform,
+      );
+      if (!source) {
+        throw new Error(
+          `${fullReference}-${arch} is missing; both validated images are required`,
+        );
+      }
+      return source;
+    });
+    // Recheck after validating the members; never replace an existing release.
+    if (
+      existingRelease(
+        run,
+        fullReference,
+        expected,
+        releasePlatform,
+        releasePlatforms,
+      )
+    ) {
+      log(
+        `Keeping immutable multi-platform release ${fullReference}; no push needed`,
+      );
+      return;
+    }
+    checked(
+      run,
+      'docker',
+      ['buildx', 'imagetools', 'create', '--tag', fullReference, ...sources],
+      true,
+    );
+    if (
+      !existingRelease(
+        run,
+        fullReference,
+        expected,
+        releasePlatform,
+        releasePlatforms,
+      )
+    ) {
+      throw new Error(`${fullReference} is missing after publication`);
+    }
+    log(
+      `Staged immutable multi-platform release ${fullReference}; channel promotion is deferred`,
+    );
+    return;
+  }
+
   if (action === 'build') {
     const existing = reference
-      ? existingRelease(run, reference, expected)
+      ? existingRelease(run, reference, expected, releasePlatform)
       : undefined;
     if (existing) {
       checked(run, 'docker', ['tag', existing, builtImage]);
@@ -274,13 +377,18 @@ export function runReleaseImage(
       ],
       true,
     );
-    verifyImage(run, builtImage, expected, release);
+    verifyImage(
+      run,
+      builtImage,
+      expected,
+      release || architecture ? releasePlatform : undefined,
+    );
     return;
   }
 
   if (reference) {
-    verifyImage(run, builtImage, expected, true);
-    const existing = existingRelease(run, reference, expected);
+    verifyImage(run, builtImage, expected, releasePlatform);
+    const existing = existingRelease(run, reference, expected, releasePlatform);
     if (existing) {
       log(
         `Keeping immutable release ${reference} (${existing}); no push needed`,
@@ -289,7 +397,12 @@ export function runReleaseImage(
     }
     checked(run, 'docker', ['tag', builtImage, reference]);
     checked(run, 'docker', ['push', reference], true);
-    const published = existingRelease(run, reference, expected);
+    const published = existingRelease(
+      run,
+      reference,
+      expected,
+      releasePlatform,
+    );
     if (!published) {
       throw new Error(`${reference} is missing after publication`);
     }
@@ -307,9 +420,11 @@ if (
     const action = process.argv[2];
     if (
       process.argv.length !== 3 ||
-      (action !== 'build' && action !== 'stage')
+      (action !== 'build' && action !== 'stage' && action !== 'publish')
     ) {
-      throw new Error('Usage: node scripts/release-image.ts <build|stage>');
+      throw new Error(
+        'Usage: node scripts/release-image.ts <build|stage|publish>',
+      );
     }
     runReleaseImage(action);
   } catch (error) {

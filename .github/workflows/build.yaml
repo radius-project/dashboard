@@ -235,18 +235,21 @@ jobs:
   build-and-publish-container:
     name: Build and Publish Container
     if: ${{ github.event_name != 'release' }}
-    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: ${{ fromJSON((github.event_name == 'pull_request' || startsWith(github.ref, 'refs/tags/v')) && '["amd64","arm64"]' || '["amd64"]') }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 25
     concurrency:
-      group: dashboard-container-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref || github.run_id }}
+      group: dashboard-container-${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && github.ref || github.run_id }}-${{ matrix.arch }}
       cancel-in-progress: false
     env:
       BUILT_IMAGE: ghcr.io/radius-project/dashboard:edge
+      RELEASE_ARCH: ${{ matrix.arch }}
     permissions:
       contents: read
       packages: write
-    outputs:
-      release-digest: ${{ steps.release-digest.outputs.digest }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -312,6 +315,7 @@ jobs:
 
       # TODO(#421): remove this gate and pinned image after the first native release restore run.
       - name: Qualify image rollback
+        if: ${{ matrix.arch == 'amd64' }}
         continue-on-error: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
         env:
           PREVIOUS_IMAGE: ghcr.io/radius-project/dashboard@sha256:166dcc84f8399b6c7b2e060c22eda390763d9379001e24695a961154679daa44
@@ -335,6 +339,44 @@ jobs:
         if: ${{ env.CI_PUBLISH_RELEASE == 'true' }}
         run: node scripts/release-image.ts stage
 
+  publish-release-image:
+    name: Publish Multi-platform Release Image
+    needs: build-and-publish-container
+    if: ${{ github.repository == 'radius-project/dashboard' && startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: dashboard-release-image-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      release-digest: ${{ steps.release-digest.outputs.digest }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Parse release version and set environment variables
+        run: python ./.github/scripts/get_release_version.py
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - name: Login to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish validated platform images under the full-version tag
+        run: node scripts/release-image.ts publish
+
       - name: Resolve staged image digest
         id: release-digest
         if: ${{ env.CI_PUBLISH_RELEASE == 'true' }}
@@ -348,7 +390,7 @@ jobs:
   # OIDC token used to sign the release image provenance.
   attest-release-image:
     name: Attest Release Image
-    needs: build-and-publish-container
+    needs: publish-release-image
     if: ${{ github.repository == 'radius-project/dashboard' && startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -360,7 +402,7 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-name: ghcr.io/radius-project/dashboard
-          subject-digest: ${{ needs.build-and-publish-container.outputs.release-digest }}
+          subject-digest: ${{ needs.publish-release-image.outputs.release-digest }}
 
   publish-plugin-bundle:
     name: Publish Plugin Install Bundle
