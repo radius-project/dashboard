@@ -340,6 +340,23 @@ jobs:
         if: ${{ env.CI_PUBLISH_RELEASE == 'true' }}
         run: node scripts/release-image.ts stage
 
+  container-check:
+    name: Build and Publish Container
+    needs: build-and-publish-container
+    if: ${{ always() && github.event_name != 'release' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all container builds to pass
+        env:
+          CONTAINER_RESULT: ${{ needs.build-and-publish-container.result }}
+        run: |
+          if [[ "${CONTAINER_RESULT}" != success ]]; then
+            echo "::error::Container matrix finished with ${CONTAINER_RESULT}"
+            exit 1
+          fi
+
   publish-release-image:
     name: Publish Multi-platform Release Image
     needs: build-and-publish-container

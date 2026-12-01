@@ -628,6 +628,9 @@ Full release versions must match the source `v` tag and be valid Docker tags; Se
 build metadata containing `+` is rejected rather than silently rewritten.
 
 Release builds use native AMD64 and ARM64 runners. Pull requests test both runners;
+the combined `Build and Publish Container` check keeps the name required by the
+branch ruleset and passes only when all container matrix jobs pass. Failed,
+cancelled, or skipped container builds fail this check.
 `main` continues to publish the AMD64-only `edge` image. Each release runner builds
 and tests its own image, including native dependencies installed by the Dockerfile,
 then stages an immutable `staging-amd64-<version>` or `staging-arm64-<version>` tag.

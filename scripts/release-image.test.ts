@@ -632,6 +632,45 @@ for (const options of [
   });
 }
 
+test('the required container check reports the matrix result under its stable name', t => {
+  const workflow = readFileSync(
+    join(root, '.github', 'workflows', 'build.yaml'),
+    'utf8',
+  );
+  const gate = workflow
+    .split('\n  container-check:')[1]
+    .split('\n  publish-release-image:')[0];
+  assert.match(gate, /name: Build and Publish Container\r?\n/);
+  assert.match(gate, /needs: build-and-publish-container/);
+  assert.match(
+    gate,
+    /if: \$\{\{ always\(\) && github\.event_name != 'release' \}\}/,
+  );
+  assert.match(
+    gate,
+    /CONTAINER_RESULT: \$\{\{ needs\.build-and-publish-container\.result \}\}/,
+  );
+  const script = gate.split('run: |')[1].replace(/^ {10}/gm, '');
+  const available = spawnSync('bash', ['--version']);
+  if (available.error) {
+    assert.ok('code' in available.error);
+    assert.equal(available.error.code, 'ENOENT');
+    t.skip('Container gate shell test requires bash');
+    return;
+  }
+  for (const result of ['success', 'failure', 'cancelled', 'skipped', '']) {
+    const execution = spawnSync('bash', ['-euo', 'pipefail', '-c', script], {
+      encoding: 'utf8',
+      env: { ...process.env, CONTAINER_RESULT: result },
+    });
+    assert.ifError(execution.error);
+    assert.equal(execution.status, result === 'success' ? 0 : 1, result);
+    if (result !== 'success') {
+      assert.match(execution.stdout, /::error::Container matrix finished with/);
+    }
+  }
+});
+
 test('local builds stamp edge and the checkout revision without querying the registry', () => {
   const state = scenario('edge');
   runReleaseImage('build', {}, state.run, state.log);
@@ -1494,7 +1533,7 @@ test('the actual build chain, offline CI tests, validation gates, and edge publi
   assert.match(workflow, /run: node scripts\/release-image.ts stage/);
   const containerJob = workflow
     .split('\n  build-and-publish-container:')[1]
-    .split('\n  publish-release-image:')[0];
+    .split('\n  container-check:')[0];
   assert.match(
     containerJob,
     /arch: .*github\.event_name == 'pull_request'.*\["amd64","arm64"\].*\["amd64"\]/,
