@@ -1,10 +1,31 @@
 import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
 export const sha256 = (file: string) =>
   createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+
+export function qualificationSource(root: string, expectedRevision?: string) {
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  const revision = git('rev-parse', '--verify', 'HEAD^{commit}');
+  const tree = git('rev-parse', '--verify', 'HEAD^{tree}');
+  if (
+    !/^[a-f0-9]{40}$/.test(revision) ||
+    !/^[a-f0-9]{40}$/.test(tree) ||
+    (expectedRevision && expectedRevision !== revision)
+  ) {
+    throw new Error('Qualification source must match the checked-out commit');
+  }
+  if (git('status', '--porcelain', '--untracked-files=all')) {
+    throw new Error(
+      'Qualification requires a clean source tree with no tracked changes or non-ignored untracked files',
+    );
+  }
+  return { revision, tree };
+}
 
 export function installedPackage(root: string, name: string) {
   const require = createRequire(path.join(root, 'package.json'));
@@ -81,7 +102,7 @@ export function assertInside(root: string, file: string) {
   }
 }
 
-export function assertInstalledReact18(root: string) {
+export function assertInstalledReact18(root: string, app = root) {
   const copies: Record<string, string[]> = { react: [], 'react-dom': [] };
   const visit = (modules: string, scope = '') => {
     for (const name of fs.readdirSync(modules)) {
@@ -110,6 +131,10 @@ export function assertInstalledReact18(root: string) {
     }
   };
   visit(path.join(root, 'node_modules'));
+  if (app !== root && fs.existsSync(path.join(app, 'node_modules'))) {
+    assertInside(root, app);
+    visit(path.join(app, 'node_modules'));
+  }
   for (const [name, locations] of Object.entries(copies)) {
     if (new Set(locations).size !== 1) {
       throw new Error(
@@ -128,9 +153,12 @@ export function assertInstalledReact18(root: string) {
   );
 }
 
-export function assertCandidateResolution(root: string) {
+export function assertCandidateResolution(root: string, app = root) {
   const require = createRequire(path.join(root, 'package.json'));
-  const plugin = createRequire(require.resolve('@internal/plugin-radius'));
+  const appRequire = createRequire(path.join(app, 'package.json'));
+  const pluginEntry = appRequire.resolve('@internal/plugin-radius');
+  assertInside(root, pluginEntry);
+  const plugin = createRequire(pluginEntry);
   const forwarding = createRequire(
     require.resolve('@radapp.io/rad-components'),
   );
@@ -182,6 +210,8 @@ export function assertProductionInputs(root: string, inputs: string[]) {
   for (const required of [
     '/plugin-radius/dist/index.esm.js',
     '/plugin-radius/dist/alpha.esm.js',
+    '/plugin-radius/dist/api/query.esm.js',
+    '/plugin-radius/dist/components/resources/legacyGraph.esm.js',
     '/@radius-project/core/dist/',
     '/@radius-project/graph-react/dist/',
     '/@radius-project/graph-react/dist/styles.css',
