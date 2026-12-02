@@ -269,4 +269,196 @@ describe('RecipeListPage', () => {
       screen.queryByText('Applications.Datastores/redisCaches'),
     ).not.toBeInTheDocument();
   });
+
+  it('keeps the selected environment on failed retry and selects available data when that environment is removed', async () => {
+    const listEnvironments = jest
+      .fn()
+      .mockResolvedValueOnce({
+        value: [legacyEnvironment, packEnvironment],
+        complete: false,
+        errors: [
+          {
+            resourceType: 'Radius.Core/environments',
+            error: new Error('Discovery unavailable'),
+          },
+        ],
+      })
+      .mockRejectedValueOnce(new Error('Refresh unavailable'))
+      .mockResolvedValueOnce({ value: [legacyEnvironment], complete: true });
+    await renderPage({
+      listEnvironments,
+      getResourceById: jest.fn().mockResolvedValue(pack),
+    });
+
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Environment' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'modern' }));
+    expect(await screen.findByText('Radius.Data/redisCaches')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+    expect(
+      await screen.findByText(/Radius inventory is out of date/),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Environment' }),
+    ).toHaveTextContent('modern');
+    expect(screen.getByText('Radius.Data/redisCaches')).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+    expect(
+      await screen.findByText('Applications.Datastores/redisCaches'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Environment' }),
+    ).toHaveTextContent('legacy');
+    expect(
+      screen.queryByText('Radius.Data/redisCaches'),
+    ).not.toBeInTheDocument();
+    expect(listEnvironments).toHaveBeenCalledTimes(3);
+  });
+
+  it('keeps loaded pack recipes as stale when every pack fails on retry', async () => {
+    const getResourceById = jest
+      .fn()
+      .mockResolvedValueOnce(pack)
+      .mockRejectedValueOnce(new Error('Second pack unavailable'))
+      .mockRejectedValue(new Error('Pack refresh unavailable'));
+    await renderPage({
+      listEnvironments: jest.fn().mockResolvedValue({
+        value: [
+          {
+            ...packEnvironment,
+            properties: {
+              ...packEnvironment.properties,
+              recipePacks: [PACK_ID, `${PACK_ID}-missing`],
+            },
+          },
+        ],
+      }),
+      getResourceById,
+    });
+
+    expect(await screen.findByText('Radius.Data/redisCaches')).toBeVisible();
+    expect(screen.getByText(/Incomplete Radius inventory/)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+
+    expect(
+      await screen.findByText(/Radius inventory is out of date/),
+    ).toBeVisible();
+    expect(screen.getByText('Radius.Data/redisCaches')).toBeVisible();
+    expect(
+      screen.getAllByText(/Pack refresh unavailable/).length,
+    ).toBeGreaterThan(0);
+    expect(getResourceById).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps a failed pack as stale while showing newly loaded recipes from another pack', async () => {
+    const secondId = `${PACK_ID}-second`;
+    const secondPack = {
+      ...pack,
+      id: secondId,
+      properties: {
+        recipes: {
+          'Radius.Data/sqlDatabases': {
+            kind: 'bicep',
+            source: 'ghcr.io/test/sql:latest',
+          },
+        },
+      },
+    };
+    const getResourceById = jest
+      .fn()
+      .mockResolvedValueOnce({ ...pack, id: PACK_ID.toUpperCase() })
+      .mockRejectedValueOnce(new Error('Second pack unavailable'))
+      .mockRejectedValueOnce(new Error('First pack refresh failed'))
+      .mockResolvedValueOnce(secondPack)
+      .mockResolvedValueOnce(pack)
+      .mockResolvedValueOnce(secondPack);
+    await renderPage({
+      listEnvironments: jest.fn().mockResolvedValue({
+        value: [
+          {
+            ...packEnvironment,
+            properties: {
+              ...packEnvironment.properties,
+              recipePacks: [PACK_ID, secondId],
+            },
+          },
+        ],
+      }),
+      getResourceById,
+    });
+    expect(await screen.findByText('Radius.Data/redisCaches')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+
+    expect(
+      await screen.findByText(/Radius inventory is out of date/),
+    ).toBeVisible();
+    expect(screen.getByText('Radius.Data/redisCaches')).toBeVisible();
+    expect(screen.getByText('Radius.Data/sqlDatabases')).toBeVisible();
+    expect(screen.getAllByText(/First pack refresh failed/)).not.toHaveLength(
+      0,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Radius.Data/redisCaches')).toBeVisible();
+    expect(screen.getByText('Radius.Data/sqlDatabases')).toBeVisible();
+  });
+
+  it('does not restore a removed environment when the remaining environment pack fails', async () => {
+    const remaining = {
+      ...packEnvironment,
+      id: `${packEnvironment.id}-remaining`,
+      name: 'remaining',
+      properties: {
+        ...packEnvironment.properties,
+        recipePacks: [`${PACK_ID}-missing`],
+      },
+    };
+    const listEnvironments = jest
+      .fn()
+      .mockResolvedValueOnce({ value: [packEnvironment, remaining] })
+      .mockResolvedValueOnce({ value: [remaining], complete: true });
+    const getResourceById = jest
+      .fn()
+      .mockResolvedValueOnce(pack)
+      .mockRejectedValue(new Error('Remaining pack unavailable'));
+    await renderPage({ listEnvironments, getResourceById });
+    expect(await screen.findByText('Radius.Data/redisCaches')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
+
+    await waitFor(() =>
+      expect(
+        screen.queryByText('Radius.Data/redisCaches'),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Environment' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'No Radius inventory data is available',
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Remaining pack unavailable',
+    );
+    expect(getResourceById).toHaveBeenCalledTimes(3);
+  });
+
+  it('selects a usable environment when the first environment pack fails', async () => {
+    await renderPage(apiReturning([packEnvironment, legacyEnvironment]));
+
+    expect(
+      await screen.findByText('Applications.Datastores/redisCaches'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Environment' }),
+    ).toHaveTextContent('legacy');
+    expect(screen.queryByText('No records to display')).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Environment' }));
+    expect(await screen.findByRole('option', { name: 'legacy' })).toBeVisible();
+    expect(
+      screen.queryByRole('option', { name: 'modern' }),
+    ).not.toBeInTheDocument();
+  });
 });
