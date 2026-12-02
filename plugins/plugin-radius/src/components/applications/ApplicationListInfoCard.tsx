@@ -12,10 +12,12 @@ import { ResourceLink } from '../resourcelink';
 import { resourcePageRouteRef } from '../../routes';
 import { parseResourceId } from '@radapp.io/rad-components/resourceId';
 import { ResourceQueryResult } from '../queryresult/ResourceQueryResult';
+import { withRadiusConnection, useConnectionLink } from '../../connection';
 import { useInventoryQuery } from '../queryresult/useInventoryQuery';
 
 const ApplicationListInfoContent = () => {
   const route = useRouteRef(resourcePageRouteRef);
+  const scopeLink = useConnectionLink();
 
   const radiusApi = useApi(radiusApiRef);
   const { value, loading, error, retry } = useInventoryQuery(
@@ -49,8 +51,12 @@ const ApplicationListInfoContent = () => {
         });
         return (
           <>
-            <LinkButton to={`${base}/application`}>App Graph</LinkButton>
-            <LinkButton to={`${base}/resources`}>Resources</LinkButton>
+            <LinkButton to={scopeLink(`${base}/application`)}>
+              App Graph
+            </LinkButton>
+            <LinkButton to={scopeLink(`${base}/resources`)}>
+              Resources
+            </LinkButton>
           </>
         );
       },
@@ -79,10 +85,10 @@ const ApplicationListInfoContent = () => {
   );
 };
 
-export const ApplicationListInfoCard = () => {
+export const ApplicationListInfoCard = withRadiusConnection(() => {
   return (
     <InfoCard title="Applications">
       <ApplicationListInfoContent />
     </InfoCard>
   );
-};
+});
