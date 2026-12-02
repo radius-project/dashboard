@@ -51,7 +51,7 @@ export interface RadiusApi {
     planeName?: string;
     resourceProviderName?: string;
     signal?: AbortSignal;
-  }): Promise<ResourceList<ResourceTypeProperties>>;
+  }): Promise<RadiusListResult<ResourceTypeProperties>>;
   getResourceType(opts: {
     namespace: string;
     typeName: string;
@@ -164,7 +164,7 @@ export class RadiusApiImpl implements RadiusApi {
     planeName?: string;
     resourceProviderName?: string;
     signal?: AbortSignal;
-  }): Promise<ResourceList<ResourceTypeProperties>> {
+  }): Promise<RadiusListResult<ResourceTypeProperties>> {
     return this.run(
       (client, _context, signal) =>
         client.listResourceTypes({

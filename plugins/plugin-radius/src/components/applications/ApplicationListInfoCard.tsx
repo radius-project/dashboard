@@ -1,14 +1,11 @@
 import {
   InfoCard,
   LinkButton,
-  Progress,
-  ResponseErrorPanel,
   Table,
   TableColumn,
 } from '@backstage/core-components';
 import { useApi, useRouteRef } from '@backstage/core-plugin-api';
-import React from 'react';
-import useAsync from 'react-use/lib/useAsync';
+import React, { useCallback } from 'react';
 import { radiusApiRef } from '../../api/ref';
 import { ApplicationProperties, Resource } from '../../resources';
 import { ResourceLink } from '../resourcelink';
@@ -16,21 +13,18 @@ import { resourcePageRouteRef } from '../../routes';
 import { parseResourceId } from '@radapp.io/rad-components/resourceId';
 import { ResourceQueryResult } from '../queryresult/ResourceQueryResult';
 import { withRadiusConnection, useConnectionLink } from '../../connection';
+import { useInventoryQuery } from '../queryresult/useInventoryQuery';
 
 const ApplicationListInfoContent = () => {
   const route = useRouteRef(resourcePageRouteRef);
   const scopeLink = useConnectionLink();
 
   const radiusApi = useApi(radiusApiRef);
-  const { value, loading, error } = useAsync(async () => {
-    return radiusApi.listApplications<ApplicationProperties>();
-  }, [radiusApi]);
-
-  if (loading) {
-    return <Progress data-testid="progress" />;
-  } else if (error) {
-    return <ResponseErrorPanel error={error} />;
-  }
+  const { value, loading, error, retry } = useInventoryQuery(
+    useCallback(async () => {
+      return radiusApi.listApplications<ApplicationProperties>();
+    }, [radiusApi]),
+  );
 
   const columns: TableColumn<Resource<ApplicationProperties>>[] = [
     {
@@ -70,7 +64,12 @@ const ApplicationListInfoContent = () => {
   ];
 
   return (
-    <ResourceQueryResult result={value}>
+    <ResourceQueryResult
+      result={value}
+      loading={loading}
+      error={error}
+      retry={retry}
+    >
       <Table
         columns={columns}
         components={{ Toolbar: _row => null }}
