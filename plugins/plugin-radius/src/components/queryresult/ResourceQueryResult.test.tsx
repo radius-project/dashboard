@@ -419,7 +419,17 @@ it('retries failed namespace discovery through the compiled client without chang
     }),
   };
   await renderInTestApp(
-    <TestApiProvider apis={[[radiusApiRef, new RadiusApiImpl(kube)]]}>
+    <TestApiProvider
+      apis={[
+        [
+          radiusApiRef,
+          new RadiusApiImpl(kube, {
+            connectionId: 'selected-cluster',
+            plane: { type: 'radius', name: 'local' },
+          }),
+        ],
+      ]}
+    >
       <ResourceTable
         title="Environments"
         resourceType="Applications.Core/environments"
@@ -443,7 +453,7 @@ it('retries failed namespace discovery through the compiled client without chang
     screen.queryByText(/Incomplete Radius inventory/),
   ).not.toBeInTheDocument();
   expect(kube.proxy.mock.calls.length).toBeGreaterThan(callsBeforeRetry);
-  expect(kube.getClusters).toHaveBeenCalledTimes(1);
+  expect(kube.getClusters).not.toHaveBeenCalled();
   expect(
     kube.proxy.mock.calls.every(
       ([request]) => request.clusterName === 'selected-cluster',
