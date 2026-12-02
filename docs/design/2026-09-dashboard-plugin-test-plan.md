@@ -548,9 +548,9 @@ Priority order, highest regression risk first:
 
 1. `resources/resource.ts`, `resourceId.ts`, `resourceTypes.ts` — the domain model every page reads.
    `resourceId.ts` is **done**: the existing suite is now tagged RU-01 (well-formed ids) and RU-02
-   (rejected ids) against the live `rad-components` implementation, including two `KNOWN-DEFECT`
-   cases recording inputs it wrongly rejects (names containing `.` or `_`, and resource types
-   containing a digit). Both are legal Radius names. `resource.ts` (RS-01–RS-14) and
+   (rejected ids) against the live `rad-components` implementation. The shared core parser now
+   accepts legal names containing `.` or `_` and resource types containing a digit. These two
+   former defect cases are positive regression tests. `resource.ts` (RS-01–RS-14) and
    `resourceTypes.ts` are also covered.
 2. `ResourceListPage`, `ResourceLayout`, `OverviewTab`, `DetailsTab`, `ApplicationResourcesTab`,
    `EnvironmentResourcesTab` — the untested spine of resource navigation.
@@ -736,7 +736,7 @@ otherwise unreachable layout exception would change the product being characteri
 CN-01–CN-08 and ER-01–ER-10 now pin the current connection and failure behavior. In particular,
 CN-03/CN-04 preserve #356's first-cluster/last-cluster disagreement, CN-05 pins the absence of any
 selected-connection input through which cancellation could occur, CN-06 records the global filter
-key, and ER-08 records the silent partial-inventory result. A separate application-navigation case
+key, and ER-08 now checks explicit partial inventory, manual retry, and retained stale data after a failed retry. A separate application-navigation case
 proves late results are ignored but the superseded network request is not cancelled. Each incorrect
 behavior is linked below rather than being normalized into the baseline.
 
@@ -1049,7 +1049,7 @@ its issue is fixed, and that failure is the signal the fix landed, not a regress
 | #35   | Graph nodes do not expose resource-type icon identity                     | GU-21, GU-23         |
 | #41   | Selecting a graph node does not reveal dismissible resource details       | GU-18                |
 | #89   | Graph nodes do not expose deployment status                               | GU-21, GU-23         |
-| #352  | `parseResourceId` rejects legal names and types; `ResourceLink` then throws | RU-02, AC-08, EC-08  |
+| #352  | Legal names and types are accepted; unparseable `ResourceLink` cells show plain text instead of throwing — **fixed** | RU-02, AC-08, EC-08, `ResourceLink.test.tsx` |
 | #353  | Graph silently drops connections whose target cannot be resolved — **fixed; omitted connections are reported in the graph** | GU-04, GU-05a |
 | #354  | `initialNodes` mutates the graph payload it is given                        | GU-05b               |
 | #355  | Graph layout state leaks between applications via a module-level Dagre graph — **fixed in this PR at maintainer request; GU-08 is now a positive invariant, not a characterization pin** | GU-08 (regression) |
@@ -1058,7 +1058,7 @@ its issue is fixed, and that failure is the signal the fix landed, not a regress
 | #358  | Publication/consumer blockers: final package name and publishability remain deferred; the API contract is exported and source `workspace:^` is proven to rewrite during local packing | PU-10, PU-17, PU-19, PU-26–PU-28; release checklist below |
 | #359  | `rad-components` declares ISC while the repository is Apache-2.0             | Release checklist below |
 | #360  | Five page suites can time out under loaded parallel execution and misreport as coverage failures | Phase 1 default-worker recheck; open guardrail |
-| #361  | A resource type with no description shows placeholder container documentation | RT-07                |
+| #361  | Missing resource-type descriptions — **fixed; empty and whitespace-only descriptions show a neutral message, not container documentation** | RT-07 (regression) |
 | #362  | `ResourceLayout` renders literal `undefined/undefined: undefined` off-route  | LY-04                |
 | #363  | Output-properties nested filtering — **fixed; object, array, and map children now select read-only fields** | RT-27, RT-35–RT-40 (regression) |
 | #364  | "Join us on Discord" navigates to the dashboard home page instead of Discord — **fixed; opens the public Radius Discord invite in a new window** | CC-05, CC-06 (regression) |
@@ -1066,7 +1066,7 @@ its issue is fixed, and that failure is the signal the fix landed, not a regress
 | #366  | The Sucrase Jest transform's cache key ignores `instrument`, so an override that selects it reports 0% while its tests pass | PU-35 guardrail; fix is upstream |
 | #367  | Connection context is implicit, unscoped, and not consistently cancellable   | CN-02, CN-05–CN-08, ER-01, ER-02 |
 | #368  | The graph has no explicit empty state or degraded layout-failure state        | GU-15, GU-17         |
-| #369  | Partial namespace failures are silently presented as complete inventory      | ER-08                |
+| #369  | Fixed: partial inventory shows failed requests and manual retry; failed refresh retains marked stale data | ER-08; `ResourceQueryResult.test.tsx` |
 | #370  | The graph request error state has no retry action                             | GU-16                |
 
 Six notes on reading this table.
@@ -1097,16 +1097,22 @@ and the test proves `RadiusApi` chooses the first while `ApplicationTab` chooses
 divergence can therefore be shown to have been preserved or deliberately fixed during extraction
 rather than disappearing with the old call site.
 
-`#352` is pinned in three places because it fails at three depths. `RU-02` records the inputs the
-parser rejects; `AC-08` and `EC-08` record what a user actually sees, which is neither a bad link
-nor a bad row but a blank card reporting `Cannot read properties of null (reading 'scrollWidth')`.
-The parse failure never reaches the surface, so a test that only covered the parser would leave the
-real symptom unrecorded.
+`#352` now has positive regression tests at the parser and host boundaries. `RU-02` checks that the
+shared parser accepts legal names and types; `AC-08` and `EC-08` check that both cards retain
+healthy rows and links for those inputs. `ResourceLink.test.tsx` also checks an actual table with
+one malformed ID: that cell shows the ID as plain text, has an accessible label that explains why
+no link is available, and leaves healthy links visible. Provided children are preserved in both
+links and fallback text. Valid links still use the host route refs, including nested mounts.
+An empty ID shows `Invalid resource ID`. The fallback does not call the route builder or hide
+the malformed row. The former render failure and misleading `scrollWidth` error are no longer
+expected behavior. IDs without a resource group remain outside the legacy parser's contract and
+use the same plain-text fallback.
 
-`#361` and `#363` are both consequences of the same structure: `ResourceTypeDetailPage` is 2,693
-lines containing two near-duplicate eleven-hundred-line tab bodies that are meant to differ by one
-boolean. RT-27 and the schema matrix now guard the #363 fix, but the duplicate tab implementations
-remain. The placeholder-documentation defect in #361 is unchanged.
+`ResourceTypeDetailPage` still contains two near-duplicate tab bodies that are meant to differ by
+one boolean. RT-27 and the schema matrix guard the #363 fix. RT-07 guards the #361 fix through a
+custom `radiusApiRef`: empty and whitespace-only descriptions, including escaped newlines, show
+"No description available for this resource type." without example code or copy controls.
+RT-05, RT-08, and the interaction tests retain coverage for real Markdown and code blocks.
 
 `#360` is a harness defect rather than a product defect, which is why it is carried as an open
 decision rather than as a `KNOWN-DEFECT` assertion. It is listed here anyway because its failure
@@ -1321,7 +1327,12 @@ partial inventory, timeout, and unavailable upstream.
 
 ER-08 is the one that matters most: a partial inventory must be shown as partial with a retry, and
 failed discovery must never be reported as "no resources". Authorization failures are not retried
-and never trigger an automatic cluster switch.
+automatically and never trigger an automatic cluster switch. Operators can use
+**Retry inventory** after they restore access. Regression cases cover resource
+tables, application and environment cards, the environments page, recipe
+inventory, and resource-type discovery. They check keyboard retry, partial and
+empty results, disabled retry during refresh, stale data after failure, recovery,
+and isolation when the host API changes.
 
 #### Package boundaries: PB-01–PB-05
 
