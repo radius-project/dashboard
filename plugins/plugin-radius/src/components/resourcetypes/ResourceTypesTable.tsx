@@ -4,6 +4,7 @@ import { Checkbox, FormControlLabel, Box } from '@material-ui/core';
 import { useApi, useRouteRef } from '@backstage/core-plugin-api';
 import { radiusApiRef } from '../../api/ref';
 import { resourceTypeDetailPageRouteRef } from '../../routes';
+import { useConnectionLink } from '../../connection';
 import { ResourceQueryResult } from '../queryresult/ResourceQueryResult';
 import { useInventoryQuery } from '../queryresult/useInventoryQuery';
 
@@ -23,6 +24,7 @@ export const ResourceTypesTable = (props: { title: string }) => {
   const [showOtherResourceTypes, setShowOtherResourceTypes] = useState(false);
   const radiusApi = useApi(radiusApiRef);
   const detailRoute = useRouteRef(resourceTypeDetailPageRouteRef);
+  const scopeLink = useConnectionLink();
   const { value, loading, error, retry } = useInventoryQuery(
     useCallback(() => radiusApi.listResourceTypes(), [radiusApi]),
   );
@@ -47,10 +49,12 @@ export const ResourceTypesTable = (props: { title: string }) => {
       type: 'string',
       render: (row: RT) => (
         <Link
-          to={detailRoute({
-            namespace: row.properties.namespace,
-            typeName: row.properties.type,
-          })}
+          to={scopeLink(
+            detailRoute({
+              namespace: row.properties.namespace,
+              typeName: row.properties.type,
+            }),
+          )}
         >
           {row.properties.type}
         </Link>

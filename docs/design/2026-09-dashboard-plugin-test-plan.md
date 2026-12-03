@@ -733,12 +733,16 @@ through deterministic intercepted Kubernetes proxy responses. GU-17 injects a Da
 the real component boundary under Jest; using a browser-only product hook solely to force an
 otherwise unreachable layout exception would change the product being characterized.
 
-CN-01–CN-08 and ER-01–ER-10 now pin the current connection and failure behavior. In particular,
-CN-03/CN-04 preserve #356's first-cluster/last-cluster disagreement, CN-05 pins the absence of any
-selected-connection input through which cancellation could occur, CN-06 records the global filter
-key, and ER-08 now checks explicit partial inventory, manual retry, and retained stale data after a failed retry. A separate application-navigation case
-proves late results are ignored but the superseded network request is not cancelled. Each incorrect
-behavior is linked below rather than being normalized into the baseline.
+The Phase 2 CN-01–CN-08 and ER-01–ER-10 tests originally pinned connection and
+failure defects rather than treating them as desired behavior. The shared API
+now removes #356's first/last mismatch. Regression coverage for #367 requires an
+explicit choice with multiple connections, scopes links and filters by cluster
+and plane, and cancels superseded work, including pending cluster discovery and
+late responses from a proxy that ignores abort. It checks unknown and removed
+selections, recovery, nested graph links, direct-link refresh identity, and
+browser history. Existing host API overrides remain supported. ER-08 checks
+explicit partial inventory, manual retry, and retained stale data after a failed
+retry.
 
 Writing the invariants immediately found four defects that no existing test could have caught,
 which is the argument for doing this before the extraction rather than after:
@@ -1059,7 +1063,7 @@ its issue is fixed, and that failure is the signal the fix landed, not a regress
 | #359  | `rad-components` declares ISC while the repository is Apache-2.0             | Release checklist below |
 | #360  | Five page suites can time out under loaded parallel execution and misreport as coverage failures | Phase 1 default-worker recheck; open guardrail |
 | #361  | Missing resource-type descriptions — **fixed; empty and whitespace-only descriptions show a neutral message, not container documentation** | RT-07 (regression) |
-| #362  | `ResourceLayout` renders literal `undefined/undefined: undefined` off-route  | LY-04                |
+| #362  | Resource header outside its route — **fixed; the subtitle uses the supplied resource type and name, independent of the host URL** | LY-01, LY-04 (regression) |
 | #363  | Output-properties nested filtering — **fixed; object, array, and map children now select read-only fields** | RT-27, RT-35–RT-40 (regression) |
 | #364  | "Join us on Discord" navigates to the dashboard home page instead of Discord — **fixed; opens the public Radius Discord invite in a new window** | CC-05, CC-06 (regression) |
 | #365  | `Resource.systemData` is required and typed `Record<string, never>`, so every fixture must be cast | RS-14 |
@@ -1067,7 +1071,7 @@ its issue is fixed, and that failure is the signal the fix landed, not a regress
 | #367  | Connection context is implicit, unscoped, and not consistently cancellable   | CN-02, CN-05–CN-08, ER-01, ER-02 |
 | #368  | The graph has no explicit empty state or degraded layout-failure state        | GU-15, GU-17         |
 | #369  | Fixed: partial inventory shows failed requests and manual retry; failed refresh retains marked stale data | ER-08; `ResourceQueryResult.test.tsx` |
-| #370  | The graph request error state has no retry action                             | GU-16                |
+| #370  | Fixed: graph request, timeout, and normalization errors have a retry action   | GU-16                |
 
 Six notes on reading this table.
 
@@ -1310,13 +1314,13 @@ divergence and Phase 2 adds CN-01–CN-08 as the regression cases that make the 
 | ID    | Requirement                                                                                   |
 | ----- | --------------------------------------------------------------------------------------------- |
 | CN-01 | A single configured connection is selected automatically — **done**                            |
-| CN-02 | Multiple configured connections require an explicit selection; none is auto-picked — **done, KNOWN-DEFECT** |
-| CN-03 | Two clusters whose first and last ordering disagree resolve to the same connection everywhere — **done, KNOWN-DEFECT** |
-| CN-04 | Resource reads and the graph request use the same selected connection — **done, KNOWN-DEFECT** |
-| CN-05 | Changing connection cancels in-flight work and rejects late responses from the superseded one — **done, KNOWN-DEFECT** |
-| CN-06 | Cache keys, filter persistence, and links are connection-scoped; same-named apps do not collide — **done, KNOWN-DEFECT** |
-| CN-07 | Plane selection is explicit rather than assuming `radius/local` — **done, KNOWN-DEFECT**        |
-| CN-08 | An invalid or removed connection selection produces an actionable error, not a blank page — **done, KNOWN-DEFECT** |
+| CN-02 | Multiple configured connections require an explicit selection; none is auto-picked — **done, regression coverage for #367** |
+| CN-03 | Two clusters whose first and last ordering disagree resolve to the same connection everywhere — **done, regression coverage for #367** |
+| CN-04 | Resource reads and the graph request use the same selected connection — **done, regression coverage for #367** |
+| CN-05 | Changing connection cancels in-flight work and rejects late responses from the superseded one — **done, regression coverage for #367** |
+| CN-06 | Cache keys, filter persistence, and links are connection-scoped; same-named apps do not collide — **done, regression coverage for #367** |
+| CN-07 | Plane selection is explicit rather than assuming `radius/local` — **done, regression coverage for #367** |
+| CN-08 | An invalid or removed connection selection produces an actionable error, not a blank page — **done, regression coverage for #367** |
 
 #### Error states: ER-01–ER-10
 
@@ -1525,7 +1529,7 @@ expected-change manifest.
 | GU-13 | B    | A connection between two named resources is represented in the rendered output — **done**            |
 | GU-14 | B    | Zoom, fit, and the graph controls are operable by mouse and by keyboard — **done**                   |
 | GU-15 | B    | An empty application renders an explicit empty state with an accessible message, not a blank canvas — **done, KNOWN-DEFECT** |
-| GU-16 | B    | A graph request failure renders a retryable error state, not an empty successful graph — **done, KNOWN-DEFECT** |
+| GU-16 | B    | A graph request failure renders a retryable error state, not an empty successful graph — **done** |
 | GU-17 | B    | A layout failure renders an explicitly degraded but usable presentation, not overlapping nodes — **done, KNOWN-DEFECT** |
 | GU-18 | B    | Selecting a node reveals its details, and focus is restored when the details close — **done, KNOWN-DEFECT** |
 | GU-19 | B    | The graph renders correctly in light and dark themes with the shared stylesheet loaded — **done**    |

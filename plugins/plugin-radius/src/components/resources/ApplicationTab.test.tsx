@@ -2,6 +2,7 @@ import React from 'react';
 import { createHash } from 'node:crypto';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { errorApiRef } from '@backstage/core-plugin-api';
 import { useLocation } from 'react-router-dom';
 import {
@@ -14,6 +15,8 @@ import { RadiusApiImpl } from '../../api/api';
 import { radiusApiRef } from '../../api/ref';
 import { ApplicationTab } from './ApplicationTab';
 import { environmentPageRouteRef, resourcePageRouteRef } from '../../routes';
+import { withRadiusConnection } from '../../connection';
+import { connectionKey } from '../../api/connections';
 
 // Renderer behavior is covered in Chromium; this suite checks the host adapter.
 jest.mock('@radius-project/graph-react', () => ({
@@ -64,23 +67,32 @@ const graphResponse = {
   ],
 };
 
-const LocationProbe = () => <output>{useLocation().pathname}</output>;
+const LocationProbe = () => {
+  const { pathname, search } = useLocation();
+  return (
+    <output>
+      {pathname}
+      {search}
+    </output>
+  );
+};
 
 const errorApi = { post: jest.fn(), error$: jest.fn() };
 
 const renderTab = (
-  api: Pick<RadiusApi, 'getApplicationGraph'>,
+  api: Pick<RadiusApi, 'getApplicationGraph' | 'connections'>,
   id = application,
   prefix = '',
-) =>
-  renderInTestApp(
+) => {
+  const Tab = withRadiusConnection(() => <ApplicationTab application={id} />);
+  return renderInTestApp(
     <TestApiProvider
       apis={[
         [radiusApiRef, api],
         [errorApiRef, errorApi],
       ]}
     >
-      <ApplicationTab application={id} />
+      <Tab />
       <LocationProbe />
     </TestApiProvider>,
     {
@@ -92,6 +104,7 @@ const renderTab = (
       },
     },
   );
+};
 
 beforeEach(() => jest.clearAllMocks());
 afterEach(() => jest.restoreAllMocks());
@@ -347,6 +360,7 @@ describe('ApplicationTab host adapter', () => {
         },
       }),
     });
+
     await screen.findByText('frontend');
     const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0].callbacks;
     const bare = { id: 'resource-0' } as GraphNodeData;
@@ -385,14 +399,21 @@ describe('ApplicationTab host adapter', () => {
       }),
     };
     const api = new RadiusApiImpl(kube);
+    await api.connections.refresh();
+    api.connections.select(
+      connectionKey({
+        connectionId: 'last-cluster',
+        plane: { type: 'radius', name: 'local' },
+      }),
+    );
     await api.getResourceById({ id: application });
     await renderTab(api);
     await screen.findByText('frontend');
 
-    expect(kube.getClusters).toHaveBeenCalledTimes(1);
+    expect(kube.getClusters.mock.calls.length).toBeGreaterThan(1);
     expect(
       kube.proxy.mock.calls.every(
-        ([request]) => request.clusterName === 'first-cluster',
+        ([request]) => request.clusterName === 'last-cluster',
       ),
     ).toBe(true);
     expect(kube.proxy).toHaveBeenCalledWith(
@@ -401,6 +422,33 @@ describe('ApplicationTab host adapter', () => {
         init: expect.objectContaining({ method: 'POST' }),
       }),
     );
+  });
+
+  it('CN-06: keeps the overview tab before the connection query when opening a graph node', async () => {
+    const context = {
+      connectionId: 'selected-cluster',
+      plane: { type: 'radius', name: 'local' },
+    };
+    const api = new RadiusApiImpl(
+      { getClusters: jest.fn(), proxy: jest.fn() },
+      context,
+    );
+    jest.spyOn(api, 'getApplicationGraph').mockResolvedValue({
+      graph: graphResponse,
+      context: { ...context, applicationId: application },
+    });
+    await renderTab(api, application, '/nested/plugins/radius');
+    await screen.findByText('frontend');
+    const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0].callbacks;
+    act(() => callbacks?.onNavigate?.({ id: container } as GraphNodeData));
+    const query = new URLSearchParams({
+      radiusConnection: connectionKey(context),
+    });
+    expect(
+      await screen.findByText(
+        `/nested/plugins/radius/resources/test-group/Applications.Core/containers/frontend/overview?${query}`,
+      ),
+    ).toBeInTheDocument();
   });
 
   it('CN-07: displays an unsupported-operation error for an old API override without a Kubernetes fallback', async () => {
@@ -428,15 +476,72 @@ describe('ApplicationTab host adapter', () => {
     expect(RadiusGraph).not.toHaveBeenCalled();
   });
 
-  it('GU-16 / ER-05: displays graph retrieval errors', async () => {
-    await renderTab({
-      getApplicationGraph: jest
-        .fn()
-        .mockRejectedValue(new Error('Request failed: 404')),
-    });
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Request failed: 404',
+  it.each([
+    ['request failure', new Error('Request failed: 503')],
+    ['normalization failure', { resources: null }],
+  ])(
+    'GU-16 / #370: retries a %s without navigation',
+    async (_label, failure) => {
+      const user = userEvent.setup();
+      const context = {
+        connectionId: 'host',
+        plane: { type: 'radius', name: 'local' },
+        applicationId: application,
+      };
+      let resolveRetry!: (result: {
+        graph: typeof graphResponse;
+        context: typeof context;
+      }) => void;
+      const getGraph = jest.fn();
+      if (failure instanceof Error) {
+        getGraph.mockRejectedValueOnce(failure);
+      } else {
+        getGraph.mockResolvedValueOnce({ graph: failure, context });
+      }
+      getGraph.mockImplementationOnce(
+        () =>
+          new Promise(resolve => {
+            resolveRetry = resolve;
+          }),
+      );
+      await renderTab({ getApplicationGraph: getGraph });
+      expect(await screen.findByRole('alert')).toBeVisible();
+      const location = screen.getByRole('status').textContent;
+      const retry = screen.getByRole('button', { name: 'Retry graph' });
+      retry.focus();
+      await user.keyboard('{Enter}');
+
+      expect(getGraph).toHaveBeenCalledTimes(2);
+      expect(getGraph.mock.calls[1][0].applicationId).toBe(application);
+      expect(getGraph.mock.calls[1][0].signal).not.toBe(
+        getGraph.mock.calls[0][0].signal,
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Retry graph' }),
+      ).not.toBeInTheDocument();
+      expect(await screen.findByRole('progressbar')).toBeVisible();
+      await act(async () => resolveRetry({ graph: graphResponse, context }));
+      expect(await screen.findByText('frontend')).toBeVisible();
+      expect(screen.getByRole('status')).toHaveTextContent(location!);
+    },
+  );
+
+  it('GU-16 / #370: keeps retry available after another failed request', async () => {
+    const user = userEvent.setup();
+    const getGraph = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('Request failed: 503'))
+      .mockRejectedValueOnce(new Error('Request failed: 502'));
+    await renderTab({ getApplicationGraph: getGraph });
+    await user.click(
+      await screen.findByRole('button', { name: 'Retry graph' }),
     );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Request failed: 502',
+    );
+    expect(screen.getByRole('button', { name: 'Retry graph' })).toBeEnabled();
+    expect(getGraph).toHaveBeenCalledTimes(2);
   });
 
   it.each([

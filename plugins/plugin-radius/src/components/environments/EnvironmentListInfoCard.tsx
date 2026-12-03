@@ -12,10 +12,12 @@ import { ResourceLink } from '../resourcelink';
 import { environmentPageRouteRef } from '../../routes';
 import { parseResourceId } from '@radapp.io/rad-components/resourceId';
 import { ResourceQueryResult } from '../queryresult/ResourceQueryResult';
+import { withRadiusConnection, useConnectionLink } from '../../connection';
 import { useInventoryQuery } from '../queryresult/useInventoryQuery';
 
 const EnvironmentListInfoContent = () => {
   const route = useRouteRef(environmentPageRouteRef);
+  const scopeLink = useConnectionLink();
 
   const radiusApi = useApi(radiusApiRef);
   const { value, loading, error, retry } = useInventoryQuery(
@@ -49,8 +51,10 @@ const EnvironmentListInfoContent = () => {
         });
         return (
           <>
-            <LinkButton to={`${base}/overview`}>Overview</LinkButton>
-            <LinkButton to={`${base}/resources`}>Resources</LinkButton>
+            <LinkButton to={scopeLink(`${base}/overview`)}>Overview</LinkButton>
+            <LinkButton to={scopeLink(`${base}/resources`)}>
+              Resources
+            </LinkButton>
           </>
         );
       },
@@ -79,10 +83,10 @@ const EnvironmentListInfoContent = () => {
   );
 };
 
-export const EnvironmentListInfoCard = () => {
+export const EnvironmentListInfoCard = withRadiusConnection(() => {
   return (
     <InfoCard title="Environments">
       <EnvironmentListInfoContent />
     </InfoCard>
   );
-};
+});
