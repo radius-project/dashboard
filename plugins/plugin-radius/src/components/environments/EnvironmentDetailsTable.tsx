@@ -138,7 +138,7 @@ export const EnvironmentDetailsTable = (props: {
 
         {/* Right Column - Provider Information */}
         <Grid item xs={6}>
-          <Box style={{ opacity: hasProviderInfo ? 1 : 0.5 }}>
+          <Box>
             {hasProviderInfo ? (
               providerInfo.map((info, index) => (
                 <Box key={index} mb={2}>

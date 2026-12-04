@@ -156,7 +156,7 @@ describe('EnvironmentListPage', () => {
       ['cluster-a / radius/local', 'All Resource Groups'],
     ]) {
       fireEvent.mouseDown(
-        screen.getByRole('button', { name: 'Radius connection' }),
+        screen.getByRole('button', { name: /^Radius connection/ }),
       );
       fireEvent.click(await screen.findByRole('option', { name: label }));
       expect(

@@ -7,6 +7,8 @@ import {
   createExternalRouteRef,
   createPlugin,
   useRouteRef,
+  useApi,
+  appThemeApiRef,
 } from '@backstage/core-plugin-api';
 import { Link, Route } from 'react-router-dom';
 import {
@@ -34,6 +36,7 @@ const host = createPlugin({
 });
 
 function Navigation() {
+  const themeApi = useApi(appThemeApiRef);
   const applications = useRouteRef(applicationListPageRouteRef);
   const environments = useRouteRef(environmentListPageRouteRef);
   const recipes = useRouteRef(recipeListPageRouteRef);
@@ -54,6 +57,11 @@ function Navigation() {
         <Link key={label} to={href}>
           {label}
         </Link>
+      ))}
+      {(['light', 'dark'] as const).map(theme => (
+        <button key={theme} onClick={() => themeApi.setActiveThemeId(theme)}>
+          Use {theme} theme
+        </button>
       ))}
     </nav>
   );

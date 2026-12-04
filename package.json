@@ -23,7 +23,7 @@
     "test": "backstage-cli repo test",
     "test:all": "yarn test:release-images && yarn test:qualification-runners && backstage-cli repo test --coverage",
     "test:release-images": "node --test scripts/release-image.test.ts",
-    "test:qualification-runners": "node --test scripts/qualify-plugin-host.test.ts scripts/shared-library-candidate.test.ts scripts/installed-host.test.ts scripts/plugin-install-bundle.test.ts",
+    "test:qualification-runners": "node --test scripts/qualify-plugin-host.test.ts scripts/shared-library-candidate.test.ts scripts/installed-host.test.ts scripts/plugin-install-bundle.test.ts scripts/qualification-fixture.test.ts",
     "bundle:plugin": "node scripts/plugin-install-bundle.ts",
     "test:plugin-bundle": "node --test scripts/plugin-install-bundle.test.ts",
     "test:ci-policy": "node --test scripts/ci-policy.test.ts scripts/consumer-policy.test.ts",
@@ -47,6 +47,7 @@
     "plugins/*"
   ],
   "devDependencies": {
+    "@axe-core/playwright": "^4.11.0",
     "@backstage/cli": "^0.36.6",
     "@backstage/cli-defaults": "^0.1.6",
     "@backstage/e2e-test-utils": "^0.1.2",
@@ -61,6 +62,7 @@
     "jsdom": "^29.1.1",
     "node-gyp": "^13.1.0",
     "prettier": "^3.9.10",
+    "playwright-core": "1.64.1",
     "typescript": "~6.0.3"
   },
   "resolutions": {

@@ -1,0 +1,50 @@
+name: Phase 7 reliability
+
+on:
+  schedule:
+    - cron: '17 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phase7-reliability
+  cancel-in-progress: false
+
+jobs:
+  installed-hosts:
+    if: github.repository == 'radius-project/dashboard'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Enable Corepack
+        run: corepack enable
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: yarn
+      - run: yarn install --immutable
+      - run: yarn exec playwright install --with-deps chromium
+      - name: Qualify clean installed hosts with accessibility and reliability journeys
+        env:
+          QUALIFICATION_PHASE7: 'true'
+          QUALIFICATION_FULL_HOST_MATRIX: 'true'
+          # Full-matrix mode builds a fresh local image from the clean consumer.
+          # This value enables that row; no existing image is pulled or deployed.
+          QUALIFICATION_CONTAINER_IMAGE: radius-phase7:build-from-source
+          QUALIFICATION_EVIDENCE_DIRECTORY: ${{ runner.temp }}/phase7-evidence
+          QUALIFICATION_WORK_DIRECTORY: ${{ runner.temp }}/phase7-work
+          QUALIFICATION_SOURCE_REVISION: ${{ github.sha }}
+        run: yarn test:e2e:installed
+      - name: Retain evidence on success or failure
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: phase7-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ runner.temp }}/phase7-evidence
+          if-no-files-found: warn
+          retention-days: 30
