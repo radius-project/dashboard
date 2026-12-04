@@ -286,6 +286,35 @@ describe('ApplicationTab host adapter', () => {
     ).toHaveTextContent('None reported');
   });
 
+  it.each([
+    '/subscriptions/test-subscription/resourceGroups/test-group/providers/Microsoft.Storage/storageAccounts/storage',
+    `${container}/replicas/replica`,
+  ])('renders non-routable graph resources as plain text: %s', async id => {
+    await renderTab({
+      getApplicationGraph: jest.fn().mockResolvedValue({
+        graph: {
+          resources: [
+            ...graphResponse.resources,
+            { id, name: 'external-resource', type: 'Radius.Test/widgets' },
+          ],
+        },
+        context: {
+          connectionId: 'host',
+          plane: { type: 'radius', name: 'local' },
+          applicationId: application,
+        },
+      }),
+    });
+    const table = await screen.findByRole('table', {
+      name: 'Graph resource information',
+    });
+    const row = within(table).getByRole('row', { name: /external-resource/ });
+    expect(row).toHaveTextContent(id);
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'frontend' })).toBeVisible();
+    expect(screen.getByTestId('graph-adapter')).toBeVisible();
+  });
+
   it('distinguishes an empty graph from a graph retrieval failure', async () => {
     await renderTab({
       getApplicationGraph: jest.fn().mockResolvedValue({

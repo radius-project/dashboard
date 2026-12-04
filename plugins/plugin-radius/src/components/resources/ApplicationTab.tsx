@@ -199,9 +199,13 @@ export const ApplicationTab = ({ application }: { application: string }) => {
                 {graph.resources.map(resource => (
                   <TableRow key={resource.id}>
                     <TableCell component="th" scope="row" role="rowheader">
-                      <Link to={resourceRoute(resource.id, 'overview')}>
-                        {resource.name}
-                      </Link>
+                      {parseResourceId(resource.id) ? (
+                        <Link to={resourceRoute(resource.id, 'overview')}>
+                          {resource.name}
+                        </Link>
+                      ) : (
+                        resource.name
+                      )}
                       <Typography variant="body2">{resource.id}</Typography>
                     </TableCell>
                     <TableCell>{resource.type}</TableCell>
