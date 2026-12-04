@@ -45,7 +45,7 @@ spec:
   definition: |
     syntax = "proto3";
 
-    service Exampler {
+    service ExampleService {
       rpc Example (ExampleMessage) returns (ExampleMessage) {};
     }
 
