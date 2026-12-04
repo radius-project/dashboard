@@ -19,7 +19,12 @@ export const RecipeTable = ({
   return (
     <Table
       title={title}
-      options={{ search: false, paging: false, sorting: true }}
+      options={{
+        search: false,
+        paging: false,
+        sorting: true,
+        draggable: false,
+      }}
       columns={columns}
       data={recipes}
     />

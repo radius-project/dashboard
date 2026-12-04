@@ -68,6 +68,32 @@ const source = qualificationSource(
 );
 fs.mkdirSync(evidence, { recursive: true });
 const recordDirectory = fs.mkdtempSync(path.join(evidence, 'installed-host-'));
+const sourceFiles = execFileSync(
+  'git',
+  ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
+  { cwd: root, encoding: 'utf8' },
+)
+  .split('\0')
+  .filter(file => file && fs.existsSync(path.join(root, file)))
+  .sort();
+fs.writeFileSync(
+  path.join(recordDirectory, 'source-files.json'),
+  `${JSON.stringify(
+    {
+      revision:
+        process.env.QUALIFICATION_SOURCE_REVISION ??
+        execFileSync('git', ['rev-parse', 'HEAD'], {
+          cwd: root,
+          encoding: 'utf8',
+        }).trim(),
+      files: Object.fromEntries(
+        sourceFiles.map(file => [file, sha256(path.join(root, file))]),
+      ),
+    },
+    null,
+    2,
+  )}\n`,
+);
 if (workDirectory) fs.mkdirSync(workDirectory, { recursive: true });
 const consumer = workDirectory
   ? fs.mkdtempSync(path.join(workDirectory, 'installed-host-'))
@@ -557,6 +583,16 @@ try {
         backendImage: backendImage ?? null,
         sourceRevision: source.revision,
         sourceTree: source.tree,
+        phase7: {
+          requested: process.env.QUALIFICATION_PHASE7 === 'true',
+          complete: false,
+          remaining: [
+            'D6 namespace support and sequencing decision',
+            'reviewed Appendix D visual baselines',
+            'three consecutive stable scheduled full-matrix runs',
+            'real disposable Radius installations; controlled upstream is not a control plane',
+          ],
+        },
         dependencies,
         artifacts,
         bundle: bundleIdentity,

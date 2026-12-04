@@ -6,7 +6,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { setTimeout } from 'node:timers/promises';
-import { radiusFixtureResponse } from './qualification-fixture.ts';
+import {
+  qualificationResponse,
+  isQualificationScenario,
+  type QualificationScenario,
+} from './qualification-fixture.ts';
 import {
   qualifyBackendConnections,
   type ObservedProxyRequest,
@@ -150,17 +154,18 @@ async function startContainerOnce(
   const stop = async () => {
     const failures: unknown[] = [];
     try {
-      const logs = spawnSync('docker', ['logs', name], {
-        encoding: 'utf8',
-        timeout: 30_000,
-      });
-      fs.writeFileSync(
-        path.join(directory, 'backend.log'),
-        `${logs.stdout ?? ''}${logs.stderr ?? ''}`,
-      );
-      if (logs.error) throw logs.error;
-      if (logs.status !== 0)
-        throw new Error(`Could not capture container logs (${logs.status})`);
+      const log = fs.openSync(path.join(directory, 'backend.log'), 'w');
+      try {
+        const logs = spawnSync('docker', ['logs', name], {
+          stdio: ['ignore', log, log],
+          timeout: 30_000,
+        });
+        if (logs.error) throw logs.error;
+        if (logs.status !== 0)
+          throw new Error(`Could not capture container logs (${logs.status})`);
+      } finally {
+        fs.closeSync(log);
+      }
     } catch (error) {
       failures.push(error);
     }
@@ -357,12 +362,29 @@ async function main() {
       'Installed frontend/backend journeys require a built container image',
     );
   let forbidden: boolean | 'graph' = false;
+  let scenario: QualificationScenario = 'normal';
   let forbiddenConnection: string | undefined;
   const observed: ObservedProxyRequest[] = [];
   const upstreamRequests: { method: string; path: string; status: number }[] =
     [];
   const upstream = createServer(async (request, response) => {
     response.setHeader('content-type', 'application/json');
+    if (
+      journeys &&
+      request.method === 'POST' &&
+      request.url === '/__qualification/scenario'
+    ) {
+      const body: Buffer[] = [];
+      for await (const chunk of request) body.push(Buffer.from(chunk));
+      const value: unknown = JSON.parse(Buffer.concat(body).toString('utf8'));
+      if (!isQualificationScenario(value)) {
+        response.writeHead(400).end('Unknown qualification scenario');
+        return;
+      }
+      scenario = value;
+      response.end('{}');
+      return;
+    }
     if (
       journeys &&
       request.method === 'POST' &&
@@ -393,6 +415,12 @@ async function main() {
       url: request.url ?? '',
       authorization: request.headers.authorization,
     });
+    const result = journeys
+      ? await qualificationResponse(
+          decodeURIComponent(request.url ?? ''),
+          scenario,
+        )
+      : { status: 200, body: { value: [] } };
     const status =
       journeys && request.headers.authorization !== `Bearer ${credential}`
         ? 401
@@ -401,7 +429,7 @@ async function main() {
             request.url?.includes('/forbidden') ||
             forbiddenConnection === connection
           ? 403
-          : 200;
+          : result.status;
     upstreamRequests.push({
       method: request.method ?? '',
       path: request.url ?? '',
@@ -410,18 +438,15 @@ async function main() {
     if (status !== 200) {
       response.writeHead(status).end(
         JSON.stringify({
-          message: 'Upstream policy denied access to Radius',
+          message:
+            status === 503
+              ? 'Qualification current namespace unavailable'
+              : 'Upstream policy denied access to Radius',
         }),
       );
       return;
     }
-    response.end(
-      JSON.stringify(
-        journeys
-          ? radiusFixtureResponse(decodeURIComponent(request.url ?? ''))
-          : { value: [] },
-      ),
-    );
+    response.end(JSON.stringify(result.body));
   });
   const upstreamPort = await listen(upstream);
   let backend: { stop(): Promise<void> } | undefined;

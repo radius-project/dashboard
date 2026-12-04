@@ -584,6 +584,51 @@ They become enforced only when this workflow change lands and passes in GitHub.
 No ruleset edit, external required gate or public release qualification is
 claimed here. Phases 7/8 and production-auth qualification remain separate.
 
+#### Phase 7 accessibility and reliability checks
+
+Add `QUALIFICATION_PHASE7=true` to the installed-host command above. The checks
+extend the existing browser journey through the installed plugin and its bound
+routes. They do not mount replacement pages. For a smaller local run, omit
+`QUALIFICATION_FULL_HOST_MATRIX` and `QUALIFICATION_CONTAINER_IMAGE`; that
+produces external frontend evidence only.
+
+The added checks use host-owned theme controls, scan whole pages with axe, and
+fail on serious or critical findings. They also check keyboard navigation,
+resource details without reading the graph, partial failures and recovery,
+empty results, slow graph responses, repeated navigation, and two browser pages
+with independent graph controls. The scheduled workflow uses the full matrix
+and native Linux work and evidence directories.
+
+`source-files.json` records the checked source revision and file hashes. The
+installed runner requires a clean source snapshot. Existing receipts still
+bind package archives and lockfiles. Under `browser/phase7-*`, retain full axe reports, screenshots,
+computed styles and `checks.json`, including failed runs. Screenshots are
+**unreviewed captures**, not approved visual baselines. `phase7.complete` remains
+`false`, even when the implemented checks pass.
+
+The weekly workflow is not active until this file set reaches the default
+branch. The clean-consumer fixes from
+[#440](https://github.com/radius-project/dashboard/pull/440) are now on main:
+explicit Jest types for the copied TypeScript configuration, and an initial
+non-immutable install before immutable lock verification under `CI=true`.
+Evidence from before those fixes is not a full-matrix pass. Use the receipt
+from the current source and candidate archives.
+
+Yarn 4 does not read npm's user `.npmrc`. If your network requires an approved
+registry, explicitly set Yarn's `npmRegistryServer` in the isolated consumer
+configuration used by the container build. Do not copy tokens into the source
+tree or image, or disable TLS verification. A successful host install does not
+prove that the Docker build uses the same registry. On Docker Desktop, run
+host-network container checks from the same Docker host network; WSL loopback
+can be a different network.
+
+Phase 7 still needs the D6 namespace decision, the remaining journey and visual
+coverage in the test plan, human review of captures, and three consecutive
+stable scheduled full-matrix runs. Three immediate local repeats do not meet
+that requirement. Controlled HTTP data and fixture auth do not prove behavior
+against a disposable real Radius installation or production authentication.
+See the [Phase 7 scope and gaps](../../../../plugins/plugin-radius/README.md#phase-7-accessibility-and-reliability-start).
+
 **Build the dashboard container**
 
 ```bash
