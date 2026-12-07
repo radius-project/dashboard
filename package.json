@@ -85,7 +85,13 @@
     "@octokit/plugin-paginate-rest@npm:^6.1.2": "^9.2.2",
     "uuid@npm:^8.3.2": "^11.1.1",
     "uuid@npm:^9.0.0": "^11.1.1",
-    "uuid@npm:^9.0.1": "^11.1.1"
+    "uuid@npm:^9.0.1": "^11.1.1",
+    "websocket-driver@npm:^0.7.4": "^0.8.0",
+    "glob@npm:^13.0.1": "^14.0.6",
+    "glob@npm:^13.0.6": "^14.0.6",
+    "basic-ftp@npm:^5.0.2": "^6.2.4",
+    "minimatch@npm:^11.0.1": "^11.0.10",
+    "minimatch@npm:^11.0.5": "^11.0.10"
   },
   "prettier": "@spotify/prettier-config",
   "lint-staged": {
