@@ -99,7 +99,7 @@ The raw counts understate the gap. Three findings matter more:
 - **No test describes the plugin as a contract.** `plugin.test.ts` asserts `radiusPlugin` is
   defined. Nothing pins the public export surface, the route refs, the extension mount points, the
   `radiusApiRef` id, or the feature-flag name — exactly the things an external consumer depends on
-  and that a rearchitecture silently breaks.
+  and that a redesign can silently break.
 - **Forty source files had no colocated test,** including every `packages/app` component,
   `ResourceListPage`, `ResourceLayout`, `OverviewTab`, `DetailsTab`, `RecipeListPage`,
   `RecipeTable`, and the `resources/resource.ts` domain model. Phase 1 has now closed every one of
@@ -115,7 +115,7 @@ coverage could fall to zero without failing a build. Phase 0 closed this; see
 | Phase | Name                                | Repository | Status      | Outcome                                                                       |
 | ----- | ----------------------------------- | ---------- | ----------- | ------------------------------------------------------------------------------ |
 | 0     | Record the behavior                 | dashboard  | Done        | Public exports, route table, request table, page inventory, and a coverage floor are written down |
-| 1     | Harden existing behavior            | dashboard  | Done        | Every shipped page, table, tab, card, host component, backend-plugin lifecycle, and domain rule has a real test before it is rearchitected. All thirteen `plugin-radius` components, both host workspaces, the backend plugin, and the declaration modules are covered; `packages/backend` no longer carries a coverage exemption |
+| 1     | Harden existing behavior            | dashboard  | Done        | Every shipped page, table, tab, card, host component, backend-plugin lifecycle, and domain rule has a real test before it is redesigned. All thirteen `plugin-radius` components, both host workspaces, the backend plugin, and the declaration modules are covered; `packages/backend` no longer carries a coverage exemption |
 | 2     | Freeze the pre-extraction baseline  | dashboard  | Done        | Real-renderer graph journeys, deterministic host journeys, connection/error characterization, and all fourteen graph records are frozen |
 | 3     | Plugin contract and packaging       | dashboard  | Done        | The current internal package's API factory, exports, lazy host routes, local tarball shape/resolution, declarations, and import boundaries are verified without making release decisions |
 | 4     | Consume shared packages             | dashboard, needs `ai-extensions` releases | Not started | The plugin uses `core` and `graph-react`; no parallel implementation remains |
@@ -358,9 +358,9 @@ The graph spans L5 and L6 rather than L1. Once the renderer is owned by `graph-r
 dashboard-side pure-model test would be testing someone else's package; what the dashboard must
 keep proving is that the rendered result is still correct in its own host.
 
-### Boundaries the rearchitecture creates
+### Boundaries the redesign creates
 
-The rearchitecture turns one implicit boundary into several explicit ones, and moves two of them
+The redesign turns one implicit boundary into several explicit ones, and moves two of them
 into another repository. Each gets its own layer so a failure lands at the smallest honest scope.
 
 ```mermaid
@@ -684,7 +684,7 @@ graph. This is model-level assertion sensitivity, not the pending GU-20 real-ren
 They are written against `buildGraphModel` in `packages/rad-components/src/graphModel.ts` rather
 than against `initialNodes` directly. That indirection is the point: Tier A must survive extraction
 unchanged (apart from reviewed linked-defect replacements), so it must not name the implementation
-being extracted. Phase 4 repoints that one adapter at the shared package and the invariants keep running.
+being extracted. In Phase 4, only that adapter switches to the shared package; the invariants keep running.
 
 The semantic normalizer is `packages/rad-components/src/__test__/graphRecord.ts`. It emits only sorted node
 and edge meaning: ids, labels, types, the currently unpopulated icon/status semantics recorded as
@@ -935,7 +935,7 @@ v0.59 release notes say only that `Radius.Core` "will eventually replace the exi
 `Applications.Core` types". There is also **no migration guide** in the docs.
 
 So this is not a deadline-driven migration. It is driven by the fact that we are about to freeze a
-behavioral baseline and then rearchitect against it, and freezing a baseline that describes only the
+behavioral baseline and use it to check the redesign. Freezing a baseline that describes only the
 legacy model bakes legacy assumptions into the thing that is supposed to detect regressions.
 
 **It is not a namespace rename, and planning it as one will fail.** `Radius.Core` contains only five
@@ -1123,7 +1123,7 @@ decision rather than as a `KNOWN-DEFECT` assertion. It is listed here anyway bec
 mode is misattribution: it surfaces as a coverage-threshold failure naming an unrelated path group.
 
 `#364` and `#365` are the two defects Phase 1's closing increment found, and they illustrate why
-characterization is done before rearchitecture rather than after. `#364` is a one-character defect
+characterization is done before the redesign rather than after. `#364` is a one-character defect
 — `to=""` on a `LinkButton` — that renders a plausible-looking enabled button pointing at `/`, so
 it survives visual review. This is now fixed: CC-05 checks the public invite URL
 `https://aka.ms/radius/discord` and the new-window target; CC-06 checks the "Opens in a new
@@ -1381,7 +1381,7 @@ paths. PB-01–PB-03 and PB-05 receive their final namesake assertions in Phase 
 | ----- | ------------------------------------------------------------------------------------------------- |
 | CP-01 | The supported consumer pin names an immutable commit, lockfile digest, toolchain, and host matrix  |
 | CP-02 | The pinned commit builds and its journeys pass from a clean isolated checkout                      |
-| CP-03 | The journey implementation is invokable by `ai-extensions` CI without copying dashboard test code  |
+| CP-03 | `ai-extensions` CI can run the journey without copying dashboard test code                         |
 | CP-04 | Updating the pin requires the new commit to pass the same gate                                     |
 | CP-05 | A stale pin older than the agreed window fails a scheduled check                                   |
 
@@ -1412,7 +1412,7 @@ its heading and primary controls.
 | FF     | `features.ts`                                            | FF-01–FF-05 |
 
 The same scheme covers the two host workspaces, which are not part of the
-plugin but ship in the same repository and are rearchitected by the same work:
+plugin but ship in the same repository and are part of the same redesign:
 
 | Prefix | Source file under test                                  | Implemented |
 | ------ | ------------------------------------------------------- | ----------- |
@@ -1444,7 +1444,7 @@ compatibility wrapper. PU-30 remains release qualification: Phase 3 preserves th
 metadata but does not decide the final package license/notices.
 
 These four suites assert on the *repository* rather than on the plugin, and they resolve `../../..`
-to do it, so they will need rehoming when the plugin is extracted. They deliberately do not live at
+to do it, so they will need to move when the plugin is extracted. They deliberately do not live at
 the repository root. `backstage-cli repo test` only discovers tests inside workspace packages, and
 when it finds none it prints `No tests found` and **exits 0** — verified with a throwaway probe at
 `repo-tests/probe.test.ts`. Relocating repo-policy tests to the root would therefore convert them
