@@ -267,8 +267,8 @@ rerun the build and qualification too, so the publisher receives a new artifact 
 If the build fails, rerun the build and its dependent publisher.
 Existing assets are not overwritten; remove partial plugin uploads before retrying.
 If the release was replaced or its tag moved, the old run stops without uploads.
-A retry cannot retarget its artifacts; use the workflow run from the intended
-release publication.
+A retry cannot publish its artifacts to a different release; use the workflow
+run from the intended release publication.
 Older releases do not gain assets automatically.
 
 Before handing a bundle to another user, test its exact contents:
@@ -691,7 +691,7 @@ provenance labels and the runner's platform, and reuses that image for
 the existing container E2E tests and image analysis. Matching output is reused even
 if a rebuild would have a different image ID. Well-formed `unknown/unknown` BuildKit
 attestation descriptors in an index do not count as runnable platforms. Reuse
-preserves the original index and its attestations without repushing it.
+preserves the original index and its attestations without pushing it again.
 Missing labels, a conflicting revision
 or version, other platform sets, malformed metadata, missing index members, or
 registry query errors fail the job; they do not authorize overwriting an existing tag.
