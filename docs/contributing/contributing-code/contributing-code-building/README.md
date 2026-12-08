@@ -597,7 +597,13 @@ fail on serious or critical findings. They also check keyboard navigation,
 resource details without reading the graph, partial failures and recovery,
 empty results, slow graph responses, repeated navigation, and two browser pages
 with independent graph controls. The scheduled workflow uses the full matrix
-and native Linux work and evidence directories.
+and native Linux work and evidence directories. It uploads only validated
+revision/run identifiers and fixed stage outcomes through the existing bounded
+metadata helper (at most 1 KiB, retained for one day). Detailed logs,
+configuration, screenshots and browser reports stay on the disposable runner.
+They are not uploaded or retained for later review. Publishing sanitized visual
+evidence requires a separately approved policy; this workflow does not grant
+that approval.
 
 `source-files.json` records the checked source revision and file hashes. The
 installed runner requires a clean source snapshot. Existing receipts still

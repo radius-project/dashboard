@@ -360,8 +360,13 @@ Catalog/Settings before-and-after style comparisons, and human visual review.
 Existing graph Open, history, refresh and nested-mount checks remain in the
 shared runner; they are not substitutes for the remaining plan scenes.
 
-The weekly full-matrix workflow retains failed evidence and does not publish or
-deploy packages. Its schedule is not active until it reaches the default branch. Its clean-consumer
+The weekly full-matrix workflow uploads only validated revision/run identifiers
+and fixed stage outcomes, at most 1 KiB, retained for one day. Detailed logs,
+configuration, screenshots and browser reports stay on the disposable runner;
+they are not uploaded or available for later visual review. A separately
+approved sanitized-evidence policy is needed before publishing such captures.
+The workflow does not publish or deploy packages. Its schedule is not active
+until it reaches the default branch. Its clean-consumer
 install and inherited Jest-type prerequisites landed in #440. Earlier results
 from main `1222701` are external-only and do not qualify the current full matrix.
 D6 and three consecutive stable scheduled full-matrix runs remain open. No local repetition,
