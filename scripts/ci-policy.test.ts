@@ -209,6 +209,30 @@ test('failure evidence is bounded metadata, never arbitrary diagnostic text', ()
   assert.throws(() => failureEvidence('not-a-sha', '123', results));
 });
 
+test('Phase 7 uploads only bounded metadata, never the detailed evidence directory', () => {
+  const workflow = fs.readFileSync(
+    path.resolve('.github', 'workflows', 'phase7-reliability.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /id: installed/);
+  assert.match(
+    workflow,
+    /PHASE6_INSTALLED: \$\{\{ steps\.installed\.outcome \}\}/,
+  );
+  assert.match(
+    workflow,
+    /if: always\(\)\n[\s\S]*run: node scripts\/ci-policy\.ts evidence "\$\{RUNNER_TEMP\}\/phase7-summary\.json"/,
+  );
+  const uploads = workflow.split(/uses: actions\/upload-artifact@/).slice(1);
+  assert.equal(uploads.length, 1);
+  assert.deepEqual(
+    uploads[0].match(/^\s+path:.*$/gm)?.map(line => line.trim()),
+    ['path: ${{ runner.temp }}/phase7-summary.json'],
+  );
+  assert.match(uploads[0], /if-no-files-found: error/);
+  assert.match(uploads[0], /retention-days: 1\s*$/);
+});
+
 test('evidence CLI defaults unset and empty outcomes without accepting invalid text', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phase6-evidence-'));
   const output = path.join(root, 'evidence.json');

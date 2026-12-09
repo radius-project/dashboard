@@ -129,6 +129,7 @@ function SelectedConnection({
         <FormControl fullWidth>
           <InputLabel id={labelId}>Radius connection</InputLabel>
           <Select
+            id={`${labelId}-value`}
             labelId={labelId}
             value={selectedKey ?? ''}
             onChange={event => select(event.target.value as string)}

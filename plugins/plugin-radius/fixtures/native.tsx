@@ -121,6 +121,7 @@ const apiOverride = createFrontendModule({
 });
 
 function Navigation() {
+  const themeApi = useApi(appThemeApiRef);
   const applications = useRouteRef(radius.routes.applications);
   const environments = useRouteRef(radius.routes.environments);
   const recipes = useRouteRef(radius.routes.recipes);
@@ -144,6 +145,11 @@ function Navigation() {
           </Link>
         );
       })}
+      {(['light', 'dark'] as const).map(theme => (
+        <button key={theme} onClick={() => themeApi.setActiveThemeId(theme)}>
+          Use {theme} theme
+        </button>
+      ))}
     </nav>
   );
 }

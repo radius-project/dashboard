@@ -3,9 +3,13 @@ import { once } from 'node:events';
 import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
-import { chromium, expect, type Browser } from '@playwright/test';
+import { chromium, expect, type Browser, type Page } from '@playwright/test';
 import { assertProductionInputs, sha256 } from './installed-host.ts';
-import { radiusFixtureResponse as fixtureResponse } from './qualification-fixture.ts';
+import {
+  radiusFixtureResponse as fixtureResponse,
+  qualificationResponse,
+  type QualificationScenario,
+} from './qualification-fixture.ts';
 
 async function main() {
   const standaloneOrigin = process.env.QUALIFICATION_STANDALONE_ORIGIN;
@@ -38,6 +42,11 @@ async function main() {
     ((standaloneOrigin || backendUrl) && evidence) || consumerRoot,
     'browser',
   );
+  const phase7 = process.env.QUALIFICATION_PHASE7 === 'true';
+  if (phase7 && (!installed || !evidence || !path.isAbsolute(evidence)))
+    throw new Error(
+      'Phase 7 requires installed mode and persistent absolute evidence',
+    );
   if (standaloneOrigin) fs.mkdirSync(output, { recursive: true });
   if (!standaloneOrigin) {
     const buildRoot = installed ? consumerRoot : process.cwd();
@@ -186,6 +195,7 @@ async function main() {
       ? '/plugins/radius'
       : '';
   let forbidden: boolean | 'graph' = false;
+  let scenario: QualificationScenario = 'normal';
   const requests: {
     system: string;
     method: string;
@@ -203,6 +213,18 @@ async function main() {
         throw new Error('Could not set fake-upstream authorization policy');
     }
     forbidden = value;
+  };
+  const setScenario = async (value: QualificationScenario) => {
+    if (backendUrl || standaloneOrigin) {
+      if (!upstreamUrl)
+        throw new Error('Phase 7 faults require the controlled upstream URL');
+      const response = await fetch(`${upstreamUrl}/__qualification/scenario`, {
+        method: 'POST',
+        body: JSON.stringify(value),
+      });
+      if (!response.ok) throw new Error('Could not set fake-upstream scenario');
+    }
+    scenario = value;
   };
   const server = createServer(async (request, response) => {
     if (installed && request.url?.startsWith('/api/kubernetes/')) {
@@ -250,8 +272,12 @@ async function main() {
       const denied =
         forbidden === true ||
         (forbidden === 'graph' && request.url.includes('/getGraph'));
-      const status = !authenticated ? 401 : denied ? 403 : 200;
       const cluster = request.headers['backstage-kubernetes-cluster'];
+      const result = await qualificationResponse(
+        decodeURIComponent(request.url),
+        scenario,
+      );
+      const status = !authenticated ? 401 : denied ? 403 : result.status;
       requests.push({
         system,
         method: request.method ?? '',
@@ -263,14 +289,18 @@ async function main() {
       response.end(
         JSON.stringify(
           status === 200
-            ? fixtureResponse(decodeURIComponent(request.url))
-            : {
-                error: {
-                  name:
-                    status === 401 ? 'AuthenticationError' : 'NotAllowedError',
-                  message: 'Host policy denied access to Radius',
+            ? result.body
+            : status === 503
+              ? result.body
+              : {
+                  error: {
+                    name:
+                      status === 401
+                        ? 'AuthenticationError'
+                        : 'NotAllowedError',
+                    message: 'Host policy denied access to Radius',
+                  },
                 },
-              },
         ),
       );
       return;
@@ -294,7 +324,7 @@ async function main() {
     }
     response.setHeader('content-type', 'text/html');
     response.end(
-      `<!doctype html><html><head>${installed ? `<meta name="installed-host"><meta name="host-base-path" content="${basePath}"><meta name="plugin-mount-path" content="${mountPath}">` : ''}<link rel="stylesheet" href="/${system}.css"></head><body><div id="root"></div><script type="module" src="/${system}.js"></script></body></html>`,
+      `<!doctype html><html lang="en"><head><title>Radius qualification host</title>${installed ? `<meta name="installed-host"><meta name="host-base-path" content="${basePath}"><meta name="plugin-mount-path" content="${mountPath}">` : ''}<link rel="stylesheet" href="/${system}.css"></head><body><div id="root"></div><script type="module" src="/${system}.js"></script></body></html>`,
     );
   });
   let browser: Browser | undefined;
@@ -332,27 +362,27 @@ async function main() {
             'local',
           ]),
         })}`;
-      const selectConnection = async (url: string) => {
+      const selectConnection = async (url: string, target: Page = page) => {
         if (
           (forbidden !== true || Boolean(backendUrl)) &&
           !(installed && system === 'native') &&
           !new URL(url).searchParams.has('radiusConnection')
         ) {
-          await expect(page.getByRole('status')).toHaveText(
+          await expect(target.getByRole('status')).toHaveText(
             'Select a Radius connection to load resources.',
           );
           await expect(
-            page.getByRole('link', { name: 'packed-app', exact: true }),
+            target.getByRole('link', { name: 'packed-app', exact: true }),
           ).toHaveCount(0);
-          await page
-            .getByRole('button', { name: 'Radius connection', exact: true })
+          await target
+            .getByRole('button', { name: /^Radius connection/ })
             .click();
-          await page
+          await target
             .getByRole('option', {
               name: /^packed-cluster\s*\/\s*radius\/local$/,
             })
             .click();
-          await expect(page).toHaveURL(selectedPath(url));
+          await expect(target).toHaveURL(selectedPath(url));
         }
       };
       page.on('response', response => {
@@ -380,9 +410,9 @@ async function main() {
           );
         });
       }
-      const signIn = async () => {
+      const signIn = async (target: Page = page) => {
         if (installed && !standaloneOrigin) {
-          await page
+          await target
             .getByRole('button', {
               name: 'Sign in to qualification host',
               exact: true,
@@ -390,10 +420,12 @@ async function main() {
             .click({ timeout: 15_000 });
         }
       };
-      const navigate = async (url: string) => {
-        await page.goto(url);
-        await signIn();
-        await selectConnection(url);
+      const navigate = async (url: string, target: Page = page) => {
+        await target.goto(url);
+        await signIn(target);
+        if (new URL(url).pathname.startsWith(`${basePath}${mountPath}/`)) {
+          await selectConnection(url, target);
+        }
       };
       page.on('pageerror', error => errors.push(error.message));
       page.on('dialog', async dialog => {
@@ -708,6 +740,22 @@ async function main() {
               await setForbidden(false);
             }
           }
+          if (phase7) {
+            const { runPhase7Journeys } = await import('./phase7-journeys.ts');
+            await runPhase7Journeys({
+              page,
+              origin,
+              prefix,
+              basePath,
+              standalone: Boolean(standaloneOrigin),
+              output: path.join(
+                output,
+                `phase7-${system}-${basePath ? 'nested' : 'root'}`,
+              ),
+              navigate,
+              setScenario,
+            });
+          }
           console.log(
             `FS-03/08 PASS: packed ${system}, app base ${basePath || '/'}`,
           );
@@ -777,6 +825,7 @@ async function main() {
           const backgrounds: string[] = [];
           for (const variant of ['light', 'dark']) {
             await page
+              .getByRole('main')
               .getByRole('button', { name: `Use ${variant} theme` })
               .click();
             await expect(

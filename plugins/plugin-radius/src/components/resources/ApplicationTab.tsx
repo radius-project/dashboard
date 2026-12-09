@@ -8,9 +8,23 @@ import {
   InfoCard,
   Progress,
   ResponseErrorPanel,
+  Link,
+  WarningPanel,
 } from '@backstage/core-components';
 import { errorApiRef, useApi } from '@backstage/core-plugin-api';
-import { Box, Button, makeStyles, useTheme } from '@material-ui/core';
+import {
+  Box,
+  Button,
+  makeStyles,
+  useTheme,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from '@material-ui/core';
 import { radiusApiRef } from '../../api/ref';
 import { useResourceRoute } from '../resourcelink/useResourceRoute';
 import { legacyGraphToLive } from './legacyGraph';
@@ -121,29 +135,101 @@ export const ApplicationTab = ({ application }: { application: string }) => {
   }
 
   return (
-    <InfoCard
-      title={`Application Graph: ${parseResourceId(application)?.name}`}
-    >
-      <div className={styles.container}>
-        <RadiusGraph
-          graph={graph}
-          options={graphOptions}
-          theme={{ colorScheme: theme.palette.type }}
-          callbacks={{
-            onNavigate: node => {
-              if (parseResourceId(node.id)) {
-                navigate(resourceRoute(node.id, 'overview'));
-              } else {
-                errorApi.post(
-                  new Error(
-                    `Cannot open "${node.id}": not a valid resource id.`,
-                  ),
-                );
-              }
-            },
-          }}
-        />
-      </div>
-    </InfoCard>
+    <>
+      <InfoCard
+        title={`Application Graph: ${parseResourceId(application)?.name}`}
+      >
+        <div className={styles.container}>
+          <RadiusGraph
+            graph={graph}
+            options={graphOptions}
+            theme={{
+              colorScheme: theme.palette.type,
+              accent: theme.palette.primary.main,
+            }}
+            callbacks={{
+              onNavigate: node => {
+                if (parseResourceId(node.id)) {
+                  navigate(resourceRoute(node.id, 'overview'));
+                } else {
+                  errorApi.post(
+                    new Error(
+                      `Cannot open "${node.id}": not a valid resource id.`,
+                    ),
+                  );
+                }
+              },
+            }}
+          />
+        </div>
+      </InfoCard>
+      <InfoCard title="Graph resource information">
+        <Typography paragraph>
+          Read resource IDs, types, reported states and outgoing connections
+          without using the graph. Connections point from this row to the listed
+          resource IDs.
+        </Typography>
+        {graph.warnings.length > 0 && (
+          <WarningPanel title="Incomplete graph information">
+            <ul>
+              {graph.warnings.map((warning, index) => (
+                <li key={`${warning.resourceId}-${index}`}>
+                  {warning.message}
+                </li>
+              ))}
+            </ul>
+          </WarningPanel>
+        )}
+        {graph.resources.length === 0 ? (
+          <Typography>
+            No resources were returned for this application.
+          </Typography>
+        ) : (
+          <TableContainer>
+            <Table aria-label="Graph resource information">
+              <TableHead>
+                <TableRow>
+                  <TableCell scope="col">Resource</TableCell>
+                  <TableCell scope="col">Type</TableCell>
+                  <TableCell scope="col">Reported state</TableCell>
+                  <TableCell scope="col">Outgoing connections</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {graph.resources.map(resource => (
+                  <TableRow key={resource.id}>
+                    <TableCell component="th" scope="row" role="rowheader">
+                      {parseResourceId(resource.id) ? (
+                        <Link to={resourceRoute(resource.id, 'overview')}>
+                          {resource.name}
+                        </Link>
+                      ) : (
+                        resource.name
+                      )}
+                      <Typography variant="body2">{resource.id}</Typography>
+                    </TableCell>
+                    <TableCell>{resource.type}</TableCell>
+                    <TableCell>
+                      {resource.provisioningState || 'Not reported'}
+                    </TableCell>
+                    <TableCell>
+                      {resource.connections.length ? (
+                        <ul>
+                          {resource.connections.map(connection => (
+                            <li key={connection.id}>{connection.id}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        'None reported'
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        )}
+      </InfoCard>
+    </>
   );
 };

@@ -162,7 +162,7 @@ export const ResourceDataTable = (props: {
   return (
     <Table
       title={props.title}
-      options={{ search: false, paging: false }}
+      options={{ search: false, paging: false, draggable: false }}
       columns={columns}
       data={sortedData}
     />
