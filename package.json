@@ -60,7 +60,7 @@
     "jest-environment-jsdom": "^30.5.2",
     "jsdom": "^31.0.1",
     "node-gyp": "^13.1.0",
-    "prettier": "^3.10.1",
+    "prettier": "^3.10.2",
     "typescript": "~6.0.3"
   },
   "resolutions": {
