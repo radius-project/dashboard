@@ -116,7 +116,7 @@ yarn workspace @radapp.io/rad-components run build
 
 #### Shared-library candidate preflight
 
-Use compiled core and graph-react tarballs from one identified producer revision.
+Use compiled core and react-graph tarballs from one identified producer revision.
 Do not use source aliases, registry fallback, or a rebuilt archive with an old digest.
 Use a temporary receipt outside the repository for intermediate candidates.
 For persistent development adoption, save the final compiled pair and its
@@ -132,19 +132,22 @@ The byte-verification fields have this shape. Paths are relative to the receipt:
     "path": "radius-project-core-0.1.0.tgz",
     "sha256": "<archive SHA-256>"
   },
-  "graphReact": {
-    "path": "radius-project-graph-react-0.1.0.tgz",
+  "reactGraph": {
+    "path": "radius-project-react-graph-0.1.0.tgz",
     "sha256": "<archive SHA-256>",
     "stylesSha256": "<dist/styles.css SHA-256 from this archive>",
-    "baseSha256": "<dist/base.css SHA-256 from this archive>"
+    "baseSha256": "<dist/base.css SHA-256 from this archive>",
+    "brandSha256": "<dist/brand.js SHA-256 from this archive>",
+    "brandTypesSha256": "<dist/brand.d.ts SHA-256 from this archive>"
   }
 }
 ```
 
 Run `yarn verify:shared-candidate <receipt.json>` before installation. It checks
-archive identity, shipped public JavaScript and declarations, stylesheet bytes,
-the exact graph-to-core dependency, and React peer declarations. This command
-does not download packages, extract files, run package code, or change manifests.
+archive identity, shipped public JavaScript and declarations (including the
+`./brand` entry), stylesheet bytes, the exact graph-to-core dependency, and
+React peer declarations. This command does not download packages, extract files,
+run package code, or change manifests.
 
 After an explicit candidate installation, run
 `yarn verify:shared-candidate <receipt.json> <consumer-directory>`.
@@ -522,7 +525,7 @@ There is deliberately no invented approved owner, window or initial consumer pin
 This scheduled workflow does not make the external producer gate required.
 
 The pin identifies the exact dashboard version used to test changes to
-`@radius-project/core` and `@radius-project/graph-react`, including its lockfile,
+`@radius-project/core` and `@radius-project/react-graph`, including its lockfile,
 toolchain and host matrix. Freshness limits how old that dashboard test version
 can become before a reviewed refresh is needed. It is not a plugin publication
 pin, and the producer connection is not yet implemented.

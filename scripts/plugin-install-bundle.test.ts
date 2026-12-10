@@ -52,7 +52,7 @@ function packFixture(
   dependencies: Record<string, string> = name === '@internal/plugin-radius'
     ? {
         '@radius-project/core': '0.1.0',
-        '@radius-project/graph-react': '0.1.0',
+        '@radius-project/react-graph': '0.1.0',
         '@radapp.io/rad-components': '^0.1.0',
       }
     : {},
@@ -65,7 +65,9 @@ function packFixture(
       ? { '.': 'index', './alpha': 'alpha' }
       : name === '@radapp.io/rad-components'
         ? { '.': 'index', './resourceId': 'resourceId' }
-        : {};
+        : name === '@radius-project/react-graph'
+          ? { '.': 'index', './brand': 'brand' }
+          : {};
   const exports = Object.fromEntries(
     Object.entries(entries).map(([entry, basename]) => [
       entry,
@@ -176,7 +178,7 @@ function fixture(
   for (const [name, file] of [
     ['@internal/plugin-radius', 'plugin.tgz'],
     ['@radius-project/core', 'core.tgz'],
-    ['@radius-project/graph-react', 'graph.tgz'],
+    ['@radius-project/react-graph', 'react-graph.tgz'],
     ['@radapp.io/rad-components', 'forwarding.tgz'],
   ]) {
     const relative = `archives/${file}`;
@@ -195,9 +197,9 @@ function fixture(
         path: 'core.tgz',
         sha256: bundle.packages['@radius-project/core'].sha256,
       },
-      graphReact: {
-        path: 'graph.tgz',
-        sha256: bundle.packages['@radius-project/graph-react'].sha256,
+      reactGraph: {
+        path: 'react-graph.tgz',
+        sha256: bundle.packages['@radius-project/react-graph'].sha256,
       },
     }),
   );
@@ -247,7 +249,7 @@ test('portable bundle verifies inside a CommonJS portal after a tar round trip w
     assert.deepEqual(Object.keys(settings.root.resolutions).sort(), [
       '@radapp.io/rad-components',
       '@radius-project/core',
-      '@radius-project/graph-react',
+      '@radius-project/react-graph',
     ]);
     for (const [name, dependency] of Object.entries(
       settings.root.resolutions,
@@ -1019,7 +1021,7 @@ test('the bundle retains the checked shared-library receipt if its source change
     buildPluginInstallBundle(checkout, output, args => {
       if (args[0] === 'tsc') {
         const edited = JSON.parse(original.toString('utf8'));
-        edited.graphReact.stylesSha256 = '0'.repeat(64);
+        edited.reactGraph.stylesSha256 = '0'.repeat(64);
         fs.writeFileSync(candidateFile, JSON.stringify(edited));
       }
       return fixturePacker(root, checkout, args);
@@ -1101,7 +1103,7 @@ test('supplied plugin pins must match bundled versions even when archive hashes 
     const plugin = bundle.packages['@internal/plugin-radius'];
     for (const name of [
       '@radius-project/core',
-      '@radius-project/graph-react',
+      '@radius-project/react-graph',
     ]) {
       packFixture(
         root,
@@ -1110,7 +1112,7 @@ test('supplied plugin pins must match bundled versions even when archive hashes 
         plugin.version,
         {
           '@radius-project/core': '0.1.0',
-          '@radius-project/graph-react': '0.1.0',
+          '@radius-project/react-graph': '0.1.0',
           [name]: '9.9.9',
         },
       );
@@ -1136,7 +1138,7 @@ test('packed plugin must declare forwarding, without requiring an exact version 
         plugin.version,
         {
           '@radius-project/core': '0.1.0',
-          '@radius-project/graph-react': '0.1.0',
+          '@radius-project/react-graph': '0.1.0',
           ...(range === undefined
             ? {}
             : { '@radapp.io/rad-components': range }),

@@ -50,8 +50,7 @@
     "@mui/material": "^9.6.0",
     "@radapp.io/rad-components": "workspace:^",
     "@radius-project/core": "0.1.0",
-    "@radius-project/graph-react": "0.1.0",
-    "@radius-project/react-graph": "workspace:^",
+    "@radius-project/react-graph": "0.1.0",
     "react-error-boundary": "^6.1.6",
     "react-use": "^17.6.1"
   },

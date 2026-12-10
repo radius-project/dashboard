@@ -5651,7 +5651,7 @@ __metadata:
     "@mui/material": "npm:^9.6.0"
     "@radapp.io/rad-components": "workspace:^"
     "@radius-project/core": "npm:0.1.0"
-    "@radius-project/graph-react": "npm:0.1.0"
+    "@radius-project/react-graph": "npm:0.1.0"
     "@testing-library/dom": "npm:^10.4.2"
     "@testing-library/jest-dom": "npm:^8.0.0"
     "@testing-library/react": "npm:^16.3.3"
@@ -8492,23 +8492,23 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@radius-project/core@file:./vendor/shared-libraries/radius-project-core-0.1.0-main-04d780b72f7e.tgz::locator=root%40workspace%3A.":
+"@radius-project/core@file:./vendor/shared-libraries/radius-project-core-0.1.0-be3d28b57fb7.tgz::locator=root%40workspace%3A.":
   version: 0.1.0
-  resolution: "@radius-project/core@file:./vendor/shared-libraries/radius-project-core-0.1.0-main-04d780b72f7e.tgz#./vendor/shared-libraries/radius-project-core-0.1.0-main-04d780b72f7e.tgz::hash=011d6d&locator=root%40workspace%3A."
-  checksum: 10c0/687ae08c734ded438a90a5ea896fc2c39ff96e8bdd9711cd8efd3065ec4b4ab7c33f07d8489d4c18d52f647e31d19dc79ee5ce38c4fba6af036a6c6b96dc8a7d
+  resolution: "@radius-project/core@file:./vendor/shared-libraries/radius-project-core-0.1.0-be3d28b57fb7.tgz#./vendor/shared-libraries/radius-project-core-0.1.0-be3d28b57fb7.tgz::hash=ac6bc8&locator=root%40workspace%3A."
+  checksum: 10c0/bec297e01a217daab1e775cbf249c37556bdf33610e9ddbd91b8b7980afc7b6aea5bbe564068ce6f4167cf0ef4738641172effd56bf5a29ea0c3e11618a94695
   languageName: node
   linkType: hard
 
-"@radius-project/graph-react@file:./vendor/shared-libraries/radius-project-graph-react-0.1.0-main-04d780b72f7e.tgz::locator=root%40workspace%3A.":
+"@radius-project/react-graph@file:./vendor/shared-libraries/radius-project-react-graph-0.1.0-be3d28b57fb7.tgz::locator=root%40workspace%3A.":
   version: 0.1.0
-  resolution: "@radius-project/graph-react@file:./vendor/shared-libraries/radius-project-graph-react-0.1.0-main-04d780b72f7e.tgz#./vendor/shared-libraries/radius-project-graph-react-0.1.0-main-04d780b72f7e.tgz::hash=f7dc51&locator=root%40workspace%3A."
+  resolution: "@radius-project/react-graph@file:./vendor/shared-libraries/radius-project-react-graph-0.1.0-be3d28b57fb7.tgz#./vendor/shared-libraries/radius-project-react-graph-0.1.0-be3d28b57fb7.tgz::hash=2ff2f7&locator=root%40workspace%3A."
   dependencies:
     "@radius-project/core": "npm:0.1.0"
-    "@xyflow/react": "npm:12.12.0"
+    "@xyflow/react": "npm:13.0.3"
   peerDependencies:
     react: ^18.3.1 || ^19.2.8
     react-dom: ^18.3.1 || ^19.2.8
-  checksum: 10c0/acc9108768b501c748a6c31150c3d22e2cc869f8b501b1dd0db8c971e9d1a8d747a5c185daf966e38d039017301875e672bdb5597c7ee8b9e1843f1989e85477
+  checksum: 10c0/b33231d44e572d2ea6742ca4f5213cf6371312a4b1ec690fe5a8aec05ba3f2bb28e3ffd16206874249174208d7bab0c774ab73f2d708bc8ad2f1b234c6595c17
   languageName: node
   linkType: hard
 
@@ -10344,10 +10344,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/d3-selection@npm:*, @types/d3-selection@npm:^3.0.10, @types/d3-selection@npm:^3.0.3":
+"@types/d3-selection@npm:*, @types/d3-selection@npm:^3.0.3":
   version: 3.0.12
   resolution: "@types/d3-selection@npm:3.0.12"
   checksum: 10c0/1fc4036f2b95e17bcbe57247812fc8fdef7b0645d6c583317706a57242e6129907d6c9e17e0351f18e97e71a3a6bc46f19e32578a3c0c55e9e1d052a53292604
+  languageName: node
+  linkType: hard
+
+"@types/d3-selection@npm:^3.0.11":
+  version: 3.0.13
+  resolution: "@types/d3-selection@npm:3.0.13::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40types%2Fd3-selection%2F-%2Fd3-selection-3.0.13.tgz"
+  checksum: 10c0/82b95f82be30aac163d68762199fb7a7dabcbae0287372ec42d2811a77f64f45c7977c2730999140cba95ea6f07a84151c61651a2c150ee3f619bf93492d21c9
   languageName: node
   linkType: hard
 
@@ -10381,9 +10388,18 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/d3-transition@npm:*, @types/d3-transition@npm:^3.0.8":
+"@types/d3-transition@npm:*":
   version: 3.0.9
   resolution: "@types/d3-transition@npm:3.0.9"
+  dependencies:
+    "@types/d3-selection": "npm:*"
+  checksum: 10c0/4f68b9df7ac745b3491216c54203cbbfa0f117ae4c60e2609cdef2db963582152035407fdff995b10ee383bae2f05b7743493f48e1b8e46df54faa836a8fb7b5
+  languageName: node
+  linkType: hard
+
+"@types/d3-transition@npm:^3.0.9":
+  version: 3.0.9
+  resolution: "@types/d3-transition@npm:3.0.9::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40types%2Fd3-transition%2F-%2Fd3-transition-3.0.9.tgz"
   dependencies:
     "@types/d3-selection": "npm:*"
   checksum: 10c0/4f68b9df7ac745b3491216c54203cbbfa0f117ae4c60e2609cdef2db963582152035407fdff995b10ee383bae2f05b7743493f48e1b8e46df54faa836a8fb7b5
@@ -11652,41 +11668,42 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@xyflow/react@npm:12.12.0":
-  version: 12.12.0
-  resolution: "@xyflow/react@npm:12.12.0"
+"@xyflow/react@npm:13.0.3":
+  version: 13.0.3
+  resolution: "@xyflow/react@npm:13.0.3::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40xyflow%2Freact%2F-%2Freact-13.0.3.tgz"
   dependencies:
-    "@xyflow/system": "npm:0.0.83"
-    classcat: "npm:^5.0.3"
-    zustand: "npm:^4.4.0"
+    "@xyflow/system": "npm:1.0.1"
+    classcat: "npm:^5.0.5"
+    react-compiler-runtime: "npm:^1.0.0"
+    zustand: "npm:^5.0.15"
   peerDependencies:
-    "@types/react": ">=17"
-    "@types/react-dom": ">=17"
-    react: ">=17"
-    react-dom: ">=17"
+    "@types/react": ">=18"
+    "@types/react-dom": ">=18"
+    react: ">=18"
+    react-dom: ">=18"
   peerDependenciesMeta:
     "@types/react":
       optional: true
     "@types/react-dom":
       optional: true
-  checksum: 10c0/e8b1f8ade274b4b04f1b3b3f7efd43303a4fb967f91e0a8dc29cdea049fda45c9b34da729a4434de4dc8e065e25362a613b3e673b36311d49130fc5b2cbc8c57
+  checksum: 10c0/0e0e2b07f7b740732d7012b2eaab85a3cbf608a6bc6565c02f2247e0d72ee3859a1626502f74c81b112524cec7d30c42e4e41ecb39db1a052a84c378a7bcf819
   languageName: node
   linkType: hard
 
-"@xyflow/system@npm:0.0.83":
-  version: 0.0.83
-  resolution: "@xyflow/system@npm:0.0.83"
+"@xyflow/system@npm:1.0.1":
+  version: 1.0.1
+  resolution: "@xyflow/system@npm:1.0.1::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40xyflow%2Fsystem%2F-%2Fsystem-1.0.1.tgz"
   dependencies:
     "@types/d3-drag": "npm:^3.0.7"
     "@types/d3-interpolate": "npm:^3.0.4"
-    "@types/d3-selection": "npm:^3.0.10"
-    "@types/d3-transition": "npm:^3.0.8"
+    "@types/d3-selection": "npm:^3.0.11"
+    "@types/d3-transition": "npm:^3.0.9"
     "@types/d3-zoom": "npm:^3.0.8"
     d3-drag: "npm:^3.0.0"
     d3-interpolate: "npm:^3.0.1"
     d3-selection: "npm:^3.0.0"
     d3-zoom: "npm:^3.0.0"
-  checksum: 10c0/cb1cc3d98f79bb7590089347e19b6e977adfa025dd11d51d33857df7c47a14c7b09bdf5985f4a99203761b2589f16dd79ab6e8522511e66113de9353af218b26
+  checksum: 10c0/d58cff49de09b858512292eb43dd907e1d9fde9bfbfaba960c2e930fd05f5e0cf592768d9a0cb510937f41bbaaf7351d1e97632af4ba2078b748c13e4f93f40d
   languageName: node
   linkType: hard
 
@@ -13424,6 +13441,13 @@ __metadata:
 "classcat@npm:^5.0.3, classcat@npm:^5.0.4":
   version: 5.0.5
   resolution: "classcat@npm:5.0.5"
+  checksum: 10c0/ff8d273055ef9b518529cfe80fd0486f7057a9917373807ff802d75ceb46e8f8e148f41fa094ee7625c8f34642cfaa98395ff182d9519898da7cbf383d4a210d
+  languageName: node
+  linkType: hard
+
+"classcat@npm:^5.0.5":
+  version: 5.0.5
+  resolution: "classcat@npm:5.0.5::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Fclasscat%2F-%2Fclasscat-5.0.5.tgz"
   checksum: 10c0/ff8d273055ef9b518529cfe80fd0486f7057a9917373807ff802d75ceb46e8f8e148f41fa094ee7625c8f34642cfaa98395ff182d9519898da7cbf383d4a210d
   languageName: node
   linkType: hard
@@ -24446,6 +24470,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"react-compiler-runtime@npm:^1.0.0":
+  version: 1.0.0
+  resolution: "react-compiler-runtime@npm:1.0.0::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Freact-compiler-runtime%2F-%2Freact-compiler-runtime-1.0.0.tgz"
+  peerDependencies:
+    react: ^17.0.0 || ^18.0.0 || ^19.0.0 || ^0.0.0-experimental
+  checksum: 10c0/e081192380ae32d18bebaf341071ae8aecf80f4401b188f80e4b77e8d8995bb4c7175b8c3f75e8307019eac2015edf45c7999f788dcfcd99fdbe2ba9a2d465a4
+  languageName: node
+  linkType: hard
+
 "react-dev-utils@npm:^12.0.0-next.60":
   version: 12.0.1
   resolution: "react-dev-utils@npm:12.0.1"
@@ -29354,7 +29387,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"zustand@npm:^4.4.0, zustand@npm:^4.4.1":
+"zustand@npm:^4.4.1":
   version: 4.5.7
   resolution: "zustand@npm:4.5.7"
   dependencies:
@@ -29371,6 +29404,27 @@ __metadata:
     react:
       optional: true
   checksum: 10c0/55559e37a82f0c06cadc61cb08f08314c0fe05d6a93815e41e3376130c13db22a5017cbb0cd1f018c82f2dad0051afe3592561d40f980bd4082e32005e8a950c
+  languageName: node
+  linkType: hard
+
+"zustand@npm:^5.0.15":
+  version: 5.1.0
+  resolution: "zustand@npm:5.1.0::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Fzustand%2F-%2Fzustand-5.1.0.tgz"
+  peerDependencies:
+    "@types/react": ">=18.0.0"
+    immer: ">=9.0.6"
+    react: ">=18.0.0"
+    use-sync-external-store: ">=1.2.0"
+  peerDependenciesMeta:
+    "@types/react":
+      optional: true
+    immer:
+      optional: true
+    react:
+      optional: true
+    use-sync-external-store:
+      optional: true
+  checksum: 10c0/cde7f90e7eb1b8340046aafae12e73b027cb6ef05bdc7e5bc124c6928af50eacbbdaf09ad3c50123de309d4edadbb57dade5b979c089e5a9910ccaecb78405b0
   languageName: node
   linkType: hard
 

@@ -101,7 +101,7 @@ export function buildPluginInstallBundle(
   const candidate: SharedLibraryCandidate = JSON.parse(
     candidateBytes.toString('utf8'),
   );
-  for (const identity of [candidate.core, candidate.graphReact])
+  for (const identity of [candidate.core, candidate.reactGraph])
     assert.match(identity.path, /^[a-zA-Z0-9._-]+\.tgz$/);
   const shared = verifySharedLibraryCandidate(candidate, candidateDirectory);
   fs.mkdirSync(path.dirname(output), { recursive: true });
@@ -143,9 +143,9 @@ export function buildPluginInstallBundle(
     for (const [name, identity, version] of [
       ['@radius-project/core', candidate.core, shared.core.version],
       [
-        '@radius-project/graph-react',
-        candidate.graphReact,
-        shared.graphReact.version,
+        '@radius-project/react-graph',
+        candidate.reactGraph,
+        shared.reactGraph.version,
       ],
     ] as const) {
       assert.equal(

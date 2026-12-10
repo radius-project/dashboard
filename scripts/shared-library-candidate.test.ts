@@ -29,7 +29,7 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     consumer,
     'node_modules',
     '@radius-project',
-    'graph-react',
+    'react-graph',
   );
   const styles = '.radius-graph { position: relative; }';
   const base = '.radius-graph__controls { position: absolute; }';
@@ -100,10 +100,11 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     const graph = archive(
       'graph',
       {
-        name: '@radius-project/graph-react',
+        name: '@radius-project/react-graph',
         version: '0.1.0',
         exports: {
           '.': entry('./dist/index'),
+          './brand': entry('./dist/brand'),
           './styles.css': './dist/styles.css',
           './base.css': './dist/base.css',
           './package.json': './package.json',
@@ -117,6 +118,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
       {
         'dist/index.js': 'export {};',
         'dist/index.d.ts': 'export {};',
+        'dist/brand.js': 'export {};',
+        'dist/brand.d.ts': 'export {};',
         'dist/styles.css': styles,
         'dist/base.css': base,
       },
@@ -125,10 +128,12 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     const candidate: SharedLibraryCandidate = {
       sourceRevision: 'a'.repeat(40),
       core,
-      graphReact: {
+      reactGraph: {
         ...graph,
         stylesSha256: sha256(styles),
         baseSha256: sha256(base),
+        brandSha256: sha256('export {};'),
+        brandTypesSha256: sha256('export {};'),
       },
     };
 
@@ -160,8 +165,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         verifySharedLibraryCandidate(
           {
             ...candidate,
-            graphReact: {
-              ...candidate.graphReact,
+            reactGraph: {
+              ...candidate.reactGraph,
               stylesSha256: sha256('wrong CSS'),
             },
           },
@@ -174,8 +179,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         verifySharedLibraryCandidate(
           {
             ...candidate,
-            graphReact: {
-              ...candidate.graphReact,
+            reactGraph: {
+              ...candidate.reactGraph,
               baseSha256: sha256('wrong base CSS'),
             },
           },
@@ -305,6 +310,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     const compatibilityFiles = {
       'dist/index.js': 'export {};',
       'dist/index.d.ts': 'export {};',
+      'dist/brand.js': 'export {};',
+      'dist/brand.d.ts': 'export {};',
       'dist/compat/index.js': 'export {};',
       'dist/compat/index.d.ts': 'export {};',
       'dist/compat/reactflow11/index.js': 'export {};',
@@ -320,7 +327,7 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     );
     const compatibilityCandidate = {
       ...candidate,
-      graphReact: { ...candidate.graphReact, ...compatibilityGraph },
+      reactGraph: { ...candidate.reactGraph, ...compatibilityGraph },
     };
     write(receipt, JSON.stringify(compatibilityCandidate));
     const legacyRendererRoot = path.join(consumer, 'node_modules', 'reactflow');
@@ -382,7 +389,7 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         verifySharedLibraryCandidate(
           {
             ...candidate,
-            graphReact: { ...candidate.graphReact, ...requiredLegacy },
+            reactGraph: { ...candidate.reactGraph, ...requiredLegacy },
           },
           root,
         ),

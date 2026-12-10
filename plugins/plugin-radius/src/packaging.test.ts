@@ -132,19 +132,13 @@ describe('package contract', () => {
   it('PU-17: records the parser workspace and shared graph dependencies', () => {
     expect(pkg.dependencies?.['@radapp.io/rad-components']).toBe('workspace:^');
     expect(pkg.dependencies?.['@radius-project/core']).toBe('0.1.0');
-    expect(pkg.dependencies?.['@radius-project/graph-react']).toBe('0.1.0');
-    expect(pkg.dependencies?.['@radius-project/react-graph']).toBe(
-      'workspace:^',
-    );
+    expect(pkg.dependencies?.['@radius-project/react-graph']).toBe('0.1.0');
 
     const workspaceRanges = Object.entries(pkg.dependencies ?? {})
       .filter(([, range]) => String(range).startsWith('workspace:'))
       .map(([name]) => name);
 
-    expect(workspaceRanges).toEqual([
-      '@radapp.io/rad-components',
-      '@radius-project/react-graph',
-    ]);
+    expect(workspaceRanges).toEqual(['@radapp.io/rad-components']);
   });
 
   it('PU-18: parser-only consumers do not require the Flow11 peer', () => {

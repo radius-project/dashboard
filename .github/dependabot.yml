@@ -55,7 +55,7 @@ updates:
           - "*"
     ignore:
       - dependency-name: "@radius-project/core"
-      - dependency-name: "@radius-project/react-graph"
+      - dependency-name: "@radius-project/graph-react"
       - dependency-name: "@mui/material"
         update-types:
           - "version-update:semver-major"
