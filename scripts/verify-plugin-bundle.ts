@@ -157,7 +157,7 @@ export function verifyPluginInstallBundle(
           ? ['.', './resourceId']
           : name === '@radius-project/react-graph'
             ? ['.', './brand']
-          : [];
+            : [];
     if (entries.length) {
       const files = new Set(
         execFileSync('tar', ['-tzf', path.resolve(directory, artifact.path)], {

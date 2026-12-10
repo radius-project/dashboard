@@ -10353,7 +10353,7 @@ __metadata:
 
 "@types/d3-selection@npm:^3.0.11":
   version: 3.0.13
-  resolution: "@types/d3-selection@npm:3.0.13::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40types%2Fd3-selection%2F-%2Fd3-selection-3.0.13.tgz"
+  resolution: "@types/d3-selection@npm:3.0.13"
   checksum: 10c0/82b95f82be30aac163d68762199fb7a7dabcbae0287372ec42d2811a77f64f45c7977c2730999140cba95ea6f07a84151c61651a2c150ee3f619bf93492d21c9
   languageName: node
   linkType: hard
@@ -10388,18 +10388,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/d3-transition@npm:*":
+"@types/d3-transition@npm:*, @types/d3-transition@npm:^3.0.9":
   version: 3.0.9
   resolution: "@types/d3-transition@npm:3.0.9"
-  dependencies:
-    "@types/d3-selection": "npm:*"
-  checksum: 10c0/4f68b9df7ac745b3491216c54203cbbfa0f117ae4c60e2609cdef2db963582152035407fdff995b10ee383bae2f05b7743493f48e1b8e46df54faa836a8fb7b5
-  languageName: node
-  linkType: hard
-
-"@types/d3-transition@npm:^3.0.9":
-  version: 3.0.9
-  resolution: "@types/d3-transition@npm:3.0.9::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40types%2Fd3-transition%2F-%2Fd3-transition-3.0.9.tgz"
   dependencies:
     "@types/d3-selection": "npm:*"
   checksum: 10c0/4f68b9df7ac745b3491216c54203cbbfa0f117ae4c60e2609cdef2db963582152035407fdff995b10ee383bae2f05b7743493f48e1b8e46df54faa836a8fb7b5
@@ -11670,7 +11661,7 @@ __metadata:
 
 "@xyflow/react@npm:13.0.3":
   version: 13.0.3
-  resolution: "@xyflow/react@npm:13.0.3::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40xyflow%2Freact%2F-%2Freact-13.0.3.tgz"
+  resolution: "@xyflow/react@npm:13.0.3"
   dependencies:
     "@xyflow/system": "npm:1.0.1"
     classcat: "npm:^5.0.5"
@@ -11692,7 +11683,7 @@ __metadata:
 
 "@xyflow/system@npm:1.0.1":
   version: 1.0.1
-  resolution: "@xyflow/system@npm:1.0.1::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2F%40xyflow%2Fsystem%2F-%2Fsystem-1.0.1.tgz"
+  resolution: "@xyflow/system@npm:1.0.1"
   dependencies:
     "@types/d3-drag": "npm:^3.0.7"
     "@types/d3-interpolate": "npm:^3.0.4"
@@ -13438,16 +13429,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"classcat@npm:^5.0.3, classcat@npm:^5.0.4":
+"classcat@npm:^5.0.3, classcat@npm:^5.0.4, classcat@npm:^5.0.5":
   version: 5.0.5
   resolution: "classcat@npm:5.0.5"
-  checksum: 10c0/ff8d273055ef9b518529cfe80fd0486f7057a9917373807ff802d75ceb46e8f8e148f41fa094ee7625c8f34642cfaa98395ff182d9519898da7cbf383d4a210d
-  languageName: node
-  linkType: hard
-
-"classcat@npm:^5.0.5":
-  version: 5.0.5
-  resolution: "classcat@npm:5.0.5::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Fclasscat%2F-%2Fclasscat-5.0.5.tgz"
   checksum: 10c0/ff8d273055ef9b518529cfe80fd0486f7057a9917373807ff802d75ceb46e8f8e148f41fa094ee7625c8f34642cfaa98395ff182d9519898da7cbf383d4a210d
   languageName: node
   linkType: hard
@@ -24472,7 +24456,7 @@ __metadata:
 
 "react-compiler-runtime@npm:^1.0.0":
   version: 1.0.0
-  resolution: "react-compiler-runtime@npm:1.0.0::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Freact-compiler-runtime%2F-%2Freact-compiler-runtime-1.0.0.tgz"
+  resolution: "react-compiler-runtime@npm:1.0.0"
   peerDependencies:
     react: ^17.0.0 || ^18.0.0 || ^19.0.0 || ^0.0.0-experimental
   checksum: 10c0/e081192380ae32d18bebaf341071ae8aecf80f4401b188f80e4b77e8d8995bb4c7175b8c3f75e8307019eac2015edf45c7999f788dcfcd99fdbe2ba9a2d465a4
@@ -29409,7 +29393,7 @@ __metadata:
 
 "zustand@npm:^5.0.15":
   version: 5.1.0
-  resolution: "zustand@npm:5.1.0::__archiveUrl=https%3A%2F%2Fms-feed-25.pkgs.visualstudio.com%2F1es-public%2F_packaging%2Fnpm-public%2Fnpm%2Fregistry%2Fzustand%2F-%2Fzustand-5.1.0.tgz"
+  resolution: "zustand@npm:5.1.0"
   peerDependencies:
     "@types/react": ">=18.0.0"
     immer: ">=9.0.6"
