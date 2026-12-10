@@ -53,6 +53,12 @@ updates:
         applies-to: security-updates
         patterns:
           - "*"
+    ignore:
+      - dependency-name: "@radius-project/core"
+      - dependency-name: "@radius-project/graph-react"
+      - dependency-name: "@mui/material"
+        update-types:
+          - "version-update:semver-major"
 
   - package-ecosystem: devcontainers
     directory: "/"
