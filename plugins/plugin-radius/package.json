@@ -51,6 +51,7 @@
     "@radapp.io/rad-components": "workspace:^",
     "@radius-project/core": "0.1.0",
     "@radius-project/graph-react": "0.1.0",
+    "@radius-project/react-graph": "workspace:^",
     "react-error-boundary": "^6.1.6",
     "react-use": "^17.6.1"
   },
