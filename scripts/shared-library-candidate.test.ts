@@ -33,6 +33,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
   );
   const styles = '.radius-graph { position: relative; }';
   const base = '.radius-graph__controls { position: absolute; }';
+  const brand = 'export const brand = "radius";';
+  const brandTypes = 'export declare const brand: string;';
   const entry = (file: string) => ({
     types: `${file}.d.ts`,
     import: `${file}.js`,
@@ -97,6 +99,14 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
       },
       coreRoot,
     );
+    const graphFiles = {
+      'dist/index.js': 'export {};',
+      'dist/index.d.ts': 'export {};',
+      'dist/brand.js': brand,
+      'dist/brand.d.ts': brandTypes,
+      'dist/styles.css': styles,
+      'dist/base.css': base,
+    };
     const graph = archive(
       'graph',
       {
@@ -115,14 +125,7 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         },
         peerDependencies: { react: '^18.3.1', 'react-dom': '^18.3.1' },
       },
-      {
-        'dist/index.js': 'export {};',
-        'dist/index.d.ts': 'export {};',
-        'dist/brand.js': 'export {};',
-        'dist/brand.d.ts': 'export {};',
-        'dist/styles.css': styles,
-        'dist/base.css': base,
-      },
+      graphFiles,
       graphRoot,
     );
     const candidate: SharedLibraryCandidate = {
@@ -132,8 +135,8 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         ...graph,
         stylesSha256: sha256(styles),
         baseSha256: sha256(base),
-        brandSha256: sha256('export {};'),
-        brandTypesSha256: sha256('export {};'),
+        brandSha256: sha256(brand),
+        brandTypesSha256: sha256(brandTypes),
       },
     };
 
@@ -188,6 +191,25 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
         ),
       /Graph base stylesheet/,
     );
+    for (const [field, error] of [
+      ['brandSha256', /Graph brand entry/],
+      ['brandTypesSha256', /Graph brand declarations/],
+    ] as const) {
+      assert.throws(
+        () =>
+          verifySharedLibraryCandidate(
+            {
+              ...candidate,
+              reactGraph: {
+                ...candidate.reactGraph,
+                [field]: '0'.repeat(64),
+              },
+            },
+            root,
+          ),
+        error,
+      );
+    }
 
     const coreManifest = JSON.parse(
       fs.readFileSync(path.join(coreRoot, 'package.json'), 'utf8'),
@@ -294,6 +316,25 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
     const graphManifest = JSON.parse(
       fs.readFileSync(path.join(graphRoot, 'package.json'), 'utf8'),
     );
+    const graphExports = { ...graphManifest.exports };
+    delete graphExports['./brand'];
+    const missingBrand = archive(
+      'missing-brand-export',
+      { ...graphManifest, exports: graphExports },
+      graphFiles,
+      path.join(root, 'missing-brand-install'),
+    );
+    assert.throws(
+      () =>
+        verifySharedLibraryCandidate(
+          {
+            ...candidate,
+            reactGraph: { ...candidate.reactGraph, ...missingBrand },
+          },
+          root,
+        ),
+      /\/brand: missing compiled public import/,
+    );
     const compatibilityManifest = {
       ...graphManifest,
       exports: {
@@ -308,16 +349,11 @@ test('candidate verification checks archive, CSS, installed bytes and transitive
       peerDependenciesMeta: { reactflow: { optional: true } },
     };
     const compatibilityFiles = {
-      'dist/index.js': 'export {};',
-      'dist/index.d.ts': 'export {};',
-      'dist/brand.js': 'export {};',
-      'dist/brand.d.ts': 'export {};',
+      ...graphFiles,
       'dist/compat/index.js': 'export {};',
       'dist/compat/index.d.ts': 'export {};',
       'dist/compat/reactflow11/index.js': 'export {};',
       'dist/compat/reactflow11/index.d.ts': 'export {};',
-      'dist/styles.css': styles,
-      'dist/base.css': base,
     };
     const compatibilityGraph = archive(
       'graph-compat',
