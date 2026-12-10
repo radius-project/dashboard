@@ -55,7 +55,7 @@
     "@module-federation/enhanced": "^2.9.5",
     "@playwright/test": "^1.65.2",
     "@spotify/prettier-config": "^15.0.0",
-    "concurrently": "^10.0.7",
+    "concurrently": "^10.1.0",
     "jest": "^30.5.2",
     "jest-environment-jsdom": "^30.5.2",
     "jsdom": "^31.0.1",
