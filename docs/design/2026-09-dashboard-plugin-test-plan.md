@@ -11,13 +11,13 @@
 
 The [companion design](./2026-09-radius-backstage-plugin.md) decides the architecture: common
 domain logic and graph rendering are owned and published by `radius-project/ai-extensions`
-(`@radius-project/core`, `@radius-project/graph-react`), and the Backstage product plugin is
+(`@radius-project/core`, `@radius-project/react-graph`), and the Backstage product plugin is
 productized and published from this repository (`@radius-project/backstage-plugin-radius`). Two
 consequences drive this test plan:
 
 1. **Graph consistency is achieved by deletion, not duplication.** `packages/rad-components` is
    retired as an implementation owner. Its renderer and layout are consolidated into
-   `graph-react` alongside the Canvas renderer, and the dashboard consumes that package. The design
+   `react-graph` alongside the Canvas renderer, and the dashboard consumes that package. The design
    states that duplicated implementations are not an acceptable compatibility mechanism, so this
    plan does **not** test dashboard-side parity against a second copy of the model. It tests that
    the frozen pre-extraction behavior survives the switch and that no parallel implementation
@@ -118,7 +118,7 @@ coverage could fall to zero without failing a build. Phase 0 closed this; see
 | 1     | Harden existing behavior            | dashboard  | Done        | Every shipped page, table, tab, card, host component, backend-plugin lifecycle, and domain rule has a real test before it is redesigned. All thirteen `plugin-radius` components, both host workspaces, the backend plugin, and the declaration modules are covered; `packages/backend` no longer carries a coverage exemption |
 | 2     | Freeze the pre-extraction baseline  | dashboard  | Done        | Real-renderer graph journeys, deterministic host journeys, connection/error characterization, and all fourteen graph records are frozen |
 | 3     | Plugin contract and packaging       | dashboard  | Done        | The current internal package's API factory, exports, lazy host routes, local tarball shape/resolution, declarations, and import boundaries are verified without making release decisions |
-| 4     | Consume shared packages             | dashboard, needs `ai-extensions` releases | Not started | The plugin uses `core` and `graph-react`; no parallel implementation remains |
+| 4     | Consume shared packages             | dashboard, needs `ai-extensions` releases | Not started | The plugin uses `core` and `react-graph`; no parallel implementation remains |
 | 5     | Host integration and installed artifact | dashboard | Not started | Both hosts mount the plugin from packed tarballs with no source aliases                      |
 | 6     | Permanent CI gates                  | both       | Not started | Coverage floors, contract, packaging, and the consumer pin are required for merge and publish    |
 | 7     | Accessibility, visual, reliability  | dashboard  | Not started | Keyboard and axe coverage, reviewed screenshots, and scheduled failure-mode checks               |
@@ -129,13 +129,13 @@ Every phase is executed in `radius-project/dashboard`. The repository column rec
 depends on, not where the work happens.
 
 Only Phase 4 is blocked on `ai-extensions`, because that is where dashboard replaces its own
-implementations with the published `core` and `graph-react` packages. Phases 6 and 8 span both
+implementations with the published `core` and `react-graph` packages. Phases 6 and 8 span both
 repositories because the consumer-pin gate is defined in `ai-extensions` CI while the pin, the
 journey implementation it invokes, and the release checks live here.
 
 Phase 3 in particular is **not** developed in `ai-extensions`. The design assigns the Backstage
 product to dashboard: `ai-extensions` owns and publishes `@radius-project/core` and
-`@radius-project/graph-react`, while dashboard owns the Backstage plugin. Phase 3 qualifies the
+`@radius-project/react-graph`, while dashboard owns the Backstage plugin. Phase 3 qualifies the
 current `@internal/plugin-radius` package locally without changing its private status or deciding
 its final public name, license/notices, or publication settings. It therefore touches no shared
 code and waits on no upstream release; the deferred release decisions remain prerequisites for
@@ -334,7 +334,7 @@ tiers that must not be fooled — Tier B and Tier C — run in real Chromium rat
 jsdom stays useful for the request boundary and for states that contain no graph.
 
 **The two repositories do not share a runner.** `ai-extensions` uses Vitest; dashboard uses Jest.
-`graph-react` will therefore be authored and tested under Vitest upstream and consumed under Jest
+`react-graph` will therefore be authored and tested under Vitest upstream and consumed under Jest
 here, so its published artifact crosses a runner, module-format, and transform boundary on the way
 in. That seam is what the installed-artifact requirements (IA-01–IA-08) and the consumer pin
 (CP-01–CP-05) exist to cover; passing tests upstream are not evidence that the package works in this
@@ -354,7 +354,7 @@ evidence, not stronger, because it can hide packaging and interop faults.
 | L6    | Record diff       | Playwright + a normalizer   | The graph record for each fixture, diffed against the frozen baseline      |
 | L7    | Visual            | Storybook + Playwright      | Reviewed screenshots of stable states                                      |
 
-The graph spans L5 and L6 rather than L1. Once the renderer is owned by `graph-react`, a
+The graph spans L5 and L6 rather than L1. Once the renderer is owned by `react-graph`, a
 dashboard-side pure-model test would be testing someone else's package; what the dashboard must
 keep proving is that the rendered result is still correct in its own host.
 
@@ -367,7 +367,7 @@ into another repository. Each gets its own layer so a failure lands at the small
 graph TD
   A["packages/app (host)"] -->|installed package| B["@radius-project/backstage-plugin-radius"]
   H["External Backstage host fixture"] -->|installed package| B
-  B -->|installed package| C["@radius-project/graph-react (ai-extensions)"]
+  B -->|installed package| C["@radius-project/react-graph (ai-extensions)"]
   B -->|installed package| D["@radius-project/core (ai-extensions)"]
   C -->|workspace dependency| D
   B -->|Backstage Kubernetes transport| E["Radius control plane / UCP"]
@@ -378,7 +378,7 @@ graph TD
   `packages/app`; the external fixture proves it for everyone else.
 - **Plugin boundary.** The plugin's public surface is a contract. Appendix A is the source of truth
   and PU-01 compares the real exports against it.
-- **Shared-package boundary.** `core` and `graph-react` are consumed as published artifacts, not
+- **Shared-package boundary.** `core` and `react-graph` are consumed as published artifacts, not
   workspace source. IA-03 proves the resolved tree actually uses them.
 - **Graph boundary.** The graph implementation leaves this repository. What stays here is the
   evidence that the dashboard still renders correctly: the frozen journeys and the record diff.
@@ -480,7 +480,7 @@ Reviewed by a human, re-baselined only with a stated product reason. See Appendi
 
 Tests that describe the current `initialNodes`, `getLayoutedElements`, and `ResourceNode`
 internals. They are valuable now and are **expected to be deleted**, not migrated, when the code
-they describe moves to `graph-react`. The design is explicit that tests move with extracted code
+they describe moves to `react-graph`. The design is explicit that tests move with extracted code
 and that dashboard test implementations are not copied into `ai-extensions`. Deleting a Tier E test
 requires that the behavior it protected is covered by a Tier A, B, or C test that stays here.
 
@@ -816,7 +816,7 @@ every one to use the package entry point. PB-01a and PB-02a do the equivalent fo
 `rad-components` dependency and reject private source reach-ins.
 
 This does **not** claim the final shared-package or installed-host qualification early. PB-01–PB-03
-and PB-05 name `core` and `graph-react` contracts that do not exist in this repository until
+and PB-05 name `core` and `react-graph` contracts that do not exist in this repository until
 Phase 4; PU-29 is also a Phase 4 forwarding/deletion check. Phase 5 owns the fully clean package
 manager installation, transitive candidate proof, CSS/build output, peer-React tree, nested/base-path
 host mounting, and IA-01–IA-08. Phase 3's extracted local-tarball consumer deliberately proves the
@@ -827,7 +827,7 @@ this phase.
 ### Phase 4: consume shared packages and remove duplicates
 
 This is the extraction. The plugin switches to `@radius-project/core` and
-`@radius-project/graph-react`, and the superseded dashboard implementations are deleted.
+`@radius-project/react-graph`, and the superseded dashboard implementations are deleted.
 
 - Regenerate the graph records and diff them against the Phase 2 baseline. Every difference must
   map to an entry in `graph-expected-changes.md`; an unexplained difference fails the check.
@@ -1168,7 +1168,7 @@ These were open when this plan was first drafted and are now settled by the comp
 are recorded here because they changed what this plan tests.
 
 1. **Ownership.** Shared domain logic and graph rendering are owned and published by
-   `ai-extensions` as `@radius-project/core` and `@radius-project/graph-react`. The Backstage plugin
+   `ai-extensions` as `@radius-project/core` and `@radius-project/react-graph`. The Backstage plugin
    will be published from this repository, but its final public name remains a release decision.
    PU-19 pins the current internal identity so a rename cannot happen accidentally.
 2. **No duplicate graph model.** The design rejects duplicated implementations as a compatibility
@@ -1176,7 +1176,7 @@ are recorded here because they changed what this plan tests.
    cross-repository parity fixtures.
 3. **`rad-components` is retired** as an implementation owner. At most it survives as a forwarding
    wrapper with no layout, renderer, or domain logic, which PU-29 and Phase 4 assert.
-4. **React.** The dashboard stays on React 18. `graph-react` is qualified independently on 18 and
+4. **React.** The dashboard stays on React 18. `react-graph` is qualified independently on 18 and
    19, so this plan carries a React matrix requirement (RX-01–RX-03) but no host upgrade.
 5. **Frontend system.** Both the legacy and the approved new frontend entry points are in scope,
    so contract and host tests cover both surfaces.
@@ -1208,7 +1208,7 @@ are recorded here because they changed what this plan tests.
    then, and the decision should be made against a frozen baseline so the migration itself can be
    verified. It must not be taken while extraction is in flight.
 6. **The published package names.** `@radius-project/core`,
-   `@radius-project/graph-react`, and the final Backstage plugin name remain subject to npm scope
+   `@radius-project/react-graph`, and the final Backstage plugin name remain subject to npm scope
    confirmation. Phase 3 qualifies the current internal/private plugin artifact without selecting
    or publishing a final identity.
 7. **Whether to raise `testTimeout` for the five slow page suites.** They exceed Jest's 5000 ms
@@ -1256,7 +1256,7 @@ Not currently exported but depended on by the host in practice — confirm inten
 
 This package is retired as an implementation owner in Phase 4. Inventory external consumers of the
 `@radapp.io/rad-components` identity before migration; if the exports must survive, they become
-forwarding wrappers over `graph-react` and PU-15 asserts they contain no logic.
+forwarding wrappers over `react-graph` and PU-15 asserts they contain no logic.
 
 #### Kubernetes proxy request table
 
@@ -1342,7 +1342,7 @@ and isolation when the host API changes.
 
 | ID    | Requirement                                                                          |
 | ----- | ------------------------------------------------------------------------------------ |
-| PB-01 | The plugin imports only the public entry points of `core` and `graph-react`           |
+| PB-01 | The plugin imports only the public entry points of `core` and `react-graph`           |
 | PB-02 | No plugin file imports Canvas or another adapter's private source                     |
 | PB-03 | Browser code imports browser-safe subpaths, never a root barrel that reads `process`  |
 | PB-04 | No file under `packages/app/src` imports a path inside the plugin beyond its entry    |
@@ -1352,7 +1352,7 @@ PB-04 is implemented against the renamed public package. PB-01a and PB-02a provi
 predecessor checks for the current `rad-components` dependency: the scanner must find real imports,
 all must use its public entry point, and none may reach into another package's `src` or `private`
 paths. PB-01–PB-03 and PB-05 receive their final namesake assertions in Phase 4, when `core` and
-`graph-react` exist as dependencies and duplicated dashboard contracts can actually be detected.
+`react-graph` exist as dependencies and duplicated dashboard contracts can actually be detected.
 
 #### Installed artifact: IA-01–IA-08
 
@@ -1365,14 +1365,14 @@ paths. PB-01–PB-03 and PB-05 receive their final namesake assertions in Phase 
 | IA-05 | Peer React is not duplicated in the resolved tree                                                 |
 | IA-06 | Candidate CSS is present in the build output and is loaded in the browser                         |
 | IA-07 | The plugin registers and real host routes serve pages against fake upstream data                  |
-| IA-08 | The gate exercises built output, never a dev server, and never a mocked `core` or `graph-react`   |
+| IA-08 | The gate exercises built output, never a dev server, and never a mocked `core` or `react-graph`   |
 
 #### React matrix: RX-01–RX-03
 
 | ID    | Requirement                                                                       |
 | ----- | --------------------------------------------------------------------------------- |
 | RX-01 | The dashboard resolves exactly one React 18 copy after installing the plugin       |
-| RX-02 | `graph-react` journeys pass on React 18 as consumed by the dashboard               |
+| RX-02 | `react-graph` journeys pass on React 18 as consumed by the dashboard               |
 | RX-03 | A React 19 result for the isolated library is never reported as host qualification |
 
 #### Consumer pin: CP-01–CP-05
@@ -1746,6 +1746,6 @@ meaningful coverage of changed code, and never lowering an existing baseline in 
 
 `packages/rad-components` has no target: it is retired in Phase 4, and a forwarding
 wrapper with no logic is covered by PU-29 rather than by a coverage floor. Graph coverage moves to
-`graph-react` in `ai-extensions` and is governed by that repository's floors; the dashboard's
+`react-graph` in `ai-extensions` and is governed by that repository's floors; the dashboard's
 remaining graph evidence is the L5 journeys and the L6 record diff, which are pass/fail rather than
 percentage gates.

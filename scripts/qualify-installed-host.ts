@@ -387,7 +387,7 @@ try {
   }
   const graphRequire = createRequire(path.join(consumer, 'package.json'));
   const stylesheet = graphRequire.resolve(
-    '@radius-project/graph-react/styles.css',
+    '@radius-project/react-graph/styles.css',
   );
   const css = fs.readFileSync(stylesheet);
   try {

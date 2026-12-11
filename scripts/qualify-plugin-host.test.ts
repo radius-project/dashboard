@@ -108,10 +108,10 @@ for (const scenario of [
       'node_modules/@internal/plugin-radius/dist/api/query.esm.js',
       'node_modules/@internal/plugin-radius/dist/components/resources/legacyGraph.esm.js',
       'node_modules/@radius-project/core/dist/graph/index.js',
-      'node_modules/@radius-project/graph-react/dist/index.js',
+      'node_modules/@radius-project/react-graph/dist/index.js',
       ...(scenario === 'missing-css'
         ? []
-        : ['node_modules/@radius-project/graph-react/dist/styles.css']),
+        : ['node_modules/@radius-project/react-graph/dist/styles.css']),
       ...(scenario === 'source'
         ? ['node_modules/@radapp.io/rad-components/src/index.ts']
         : []),

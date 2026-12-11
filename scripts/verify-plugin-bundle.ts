@@ -16,7 +16,7 @@ export interface PluginInstallBundle {
 export const bundlePackageNames = [
   '@internal/plugin-radius',
   '@radius-project/core',
-  '@radius-project/graph-react',
+  '@radius-project/react-graph',
   '@radapp.io/rad-components',
 ] as const;
 
@@ -79,7 +79,7 @@ export function verifyPluginInstallBundle(
   assert.deepEqual(
     Object.keys(bundle.packages).sort(),
     [...bundlePackageNames].sort(),
-    'Expected the plugin, forwarding package and two shared packages',
+    'Expected the plugin, dashboard components package and two shared packages',
   );
   const expectedFiles = [
     'README.md',
@@ -155,7 +155,9 @@ export function verifyPluginInstallBundle(
         ? ['.', './alpha']
         : name === '@radapp.io/rad-components'
           ? ['.', './resourceId']
-          : [];
+          : name === '@radius-project/react-graph'
+            ? ['.', './brand']
+            : [];
     if (entries.length) {
       const files = new Set(
         execFileSync('tar', ['-tzf', path.resolve(directory, artifact.path)], {
@@ -191,7 +193,7 @@ export function verifyPluginInstallBundle(
   }
   for (const dependency of [
     '@radius-project/core',
-    '@radius-project/graph-react',
+    '@radius-project/react-graph',
   ])
     assert.equal(
       pluginDependencies?.[dependency],
@@ -208,7 +210,7 @@ export function verifyPluginInstallBundle(
   );
   for (const [name, identity] of [
     ['@radius-project/core', candidate.core],
-    ['@radius-project/graph-react', candidate.graphReact],
+    ['@radius-project/react-graph', candidate.reactGraph],
   ] as const) {
     assert.equal(bundle.packages[name].path, `archives/${identity.path}`);
     assert.equal(bundle.packages[name].sha256, identity.sha256);

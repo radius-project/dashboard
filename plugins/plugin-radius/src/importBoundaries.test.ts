@@ -134,8 +134,8 @@ describe('current package import boundaries', () => {
           ![
             '@radius-project/core/domain',
             '@radius-project/core/graph',
-            '@radius-project/graph-react',
-            '@radius-project/graph-react/styles.css',
+            '@radius-project/react-graph',
+            '@radius-project/react-graph/styles.css',
           ].includes(specifier),
       ),
     ).toEqual([]);

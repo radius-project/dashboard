@@ -177,7 +177,7 @@ export function assertCandidateResolution(root: string, app = root) {
   for (const name of [
     '@radius-project/core/graph',
     '@radius-project/core/domain',
-    '@radius-project/graph-react',
+    '@radius-project/react-graph',
   ]) {
     const direct = fs.realpathSync(require.resolve(name));
     assertInside(root, direct);
@@ -213,8 +213,8 @@ export function assertProductionInputs(root: string, inputs: string[]) {
     '/plugin-radius/dist/api/query.esm.js',
     '/plugin-radius/dist/components/resources/legacyGraph.esm.js',
     '/@radius-project/core/dist/',
-    '/@radius-project/graph-react/dist/',
-    '/@radius-project/graph-react/dist/styles.css',
+    '/@radius-project/react-graph/dist/',
+    '/@radius-project/react-graph/dist/styles.css',
   ]) {
     if (!inputs.some(input => input.replaceAll('\\', '/').includes(required))) {
       throw new Error(
