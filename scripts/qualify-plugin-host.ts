@@ -288,19 +288,15 @@ async function main() {
       response.writeHead(status, { 'content-type': 'application/json' });
       response.end(
         JSON.stringify(
-          status === 200
-            ? result.body
-            : status === 503
-              ? result.body
-              : {
-                  error: {
-                    name:
-                      status === 401
-                        ? 'AuthenticationError'
-                        : 'NotAllowedError',
-                    message: 'Host policy denied access to Radius',
-                  },
+          status === 401 || status === 403
+            ? {
+                error: {
+                  name:
+                    status === 401 ? 'AuthenticationError' : 'NotAllowedError',
+                  message: 'Host policy denied access to Radius',
                 },
+              }
+            : result.body,
         ),
       );
       return;

@@ -435,18 +435,15 @@ async function main() {
       path: request.url ?? '',
       status,
     });
-    if (status !== 200) {
-      response.writeHead(status).end(
-        JSON.stringify({
-          message:
-            status === 503
-              ? 'Qualification current namespace unavailable'
-              : 'Upstream policy denied access to Radius',
-        }),
+    response
+      .writeHead(status)
+      .end(
+        JSON.stringify(
+          status === 401 || status === 403
+            ? { message: 'Upstream policy denied access to Radius' }
+            : result.body,
+        ),
       );
-      return;
-    }
-    response.end(JSON.stringify(result.body));
   });
   const upstreamPort = await listen(upstream);
   let backend: { stop(): Promise<void> } | undefined;

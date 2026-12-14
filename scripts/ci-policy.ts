@@ -157,6 +157,7 @@ const stages = [
   'installed',
 ] as const;
 const outcomes = ['success', 'failure', 'cancelled', 'skipped'];
+const evidenceStages = { phase6: stages, phase7: ['qualification'] } as const;
 
 // Do not upload candidate logs, paths, request bodies, traces or screenshots.
 // Only fixed stage names and validated GitHub metadata cross this boundary.
@@ -164,11 +165,13 @@ export function failureEvidence(
   revision: string,
   run: string,
   results: Record<string, string>,
+  phase: keyof typeof evidenceStages = 'phase6',
 ) {
   assert(/^[a-f0-9]{40}$/.test(revision), 'Invalid evidence revision');
   assert(/^[1-9][0-9]{0,19}$/.test(run), 'Invalid evidence run ID');
-  assert.deepEqual(Object.keys(results).sort(), [...stages].sort());
-  for (const stage of stages) {
+  const expectedStages = evidenceStages[phase];
+  assert.deepEqual(Object.keys(results).sort(), [...expectedStages].sort());
+  for (const stage of expectedStages) {
     assert(outcomes.includes(results[stage]), 'Invalid stage outcome');
   }
   const result = `${JSON.stringify({ revision, run, stages: results }, null, 2)}\n`;
@@ -198,22 +201,26 @@ if (
     );
     console.log('Measured coverage preserves every base group and metric');
   } else if (process.argv[2] === 'evidence') {
+    const phase = process.argv[4] ?? 'phase6';
+    assert(phase === 'phase6' || phase === 'phase7', 'Invalid evidence phase');
     const results = Object.fromEntries(
-      stages.map(stage => [
+      evidenceStages[phase].map(stage => [
         stage,
-        process.env[`PHASE6_${stage.toUpperCase()}`] || 'skipped',
+        process.env[`${phase.toUpperCase()}_${stage.toUpperCase()}`] ||
+          'skipped',
       ]),
     );
     const content = failureEvidence(
       process.env.GITHUB_SHA ?? '',
       process.env.GITHUB_RUN_ID ?? '',
       results,
+      phase,
     );
     assert(process.argv[3], 'Expected evidence output file');
     fs.writeFileSync(process.argv[3], content);
   } else {
     throw new Error(
-      'Expected coverage <base-commit>, measured <base-root> <base-report> <candidate-report>, or evidence <output-file>',
+      'Expected coverage <base-commit>, measured <base-root> <base-report> <candidate-report>, or evidence <output-file> [phase6|phase7]',
     );
   }
 }

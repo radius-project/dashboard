@@ -30,7 +30,7 @@ jobs:
       - run: yarn install --immutable
       - run: yarn exec playwright install --with-deps chromium
       - name: Qualify clean installed hosts with accessibility and reliability journeys
-        id: installed
+        id: qualification
         env:
           QUALIFICATION_PHASE7: 'true'
           QUALIFICATION_FULL_HOST_MATRIX: 'true'
@@ -44,11 +44,11 @@ jobs:
       - name: Write bounded qualification metadata
         if: always()
         env:
-          PHASE6_INSTALLED: ${{ steps.installed.outcome }}
-        run: node scripts/ci-policy.ts evidence "${RUNNER_TEMP}/phase7-summary.json"
+          PHASE7_QUALIFICATION: ${{ steps.qualification.outcome }}
+        run: node scripts/ci-policy.ts evidence "${RUNNER_TEMP}/phase7-summary.json" phase7
       - name: Retain bounded metadata on success or failure
         if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: phase7-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
           path: ${{ runner.temp }}/phase7-summary.json

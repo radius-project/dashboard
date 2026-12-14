@@ -68,24 +68,18 @@ const source = qualificationSource(
 );
 fs.mkdirSync(evidence, { recursive: true });
 const recordDirectory = fs.mkdtempSync(path.join(evidence, 'installed-host-'));
-const sourceFiles = execFileSync(
-  'git',
-  ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-  { cwd: root, encoding: 'utf8' },
-)
+const sourceFiles = execFileSync('git', ['ls-files', '-z', '--cached'], {
+  cwd: root,
+  encoding: 'utf8',
+})
   .split('\0')
-  .filter(file => file && fs.existsSync(path.join(root, file)))
+  .filter(Boolean)
   .sort();
 fs.writeFileSync(
   path.join(recordDirectory, 'source-files.json'),
   `${JSON.stringify(
     {
-      revision:
-        process.env.QUALIFICATION_SOURCE_REVISION ??
-        execFileSync('git', ['rev-parse', 'HEAD'], {
-          cwd: root,
-          encoding: 'utf8',
-        }).trim(),
+      revision: source.revision,
       files: Object.fromEntries(
         sourceFiles.map(file => [file, sha256(path.join(root, file))]),
       ),

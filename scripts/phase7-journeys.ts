@@ -68,9 +68,7 @@ export async function runPhase7Journeys({
       }
       await page.keyboard.press('Tab');
     }
-    throw new Error(
-      `Control is not reachable with Tab: ${await target.getAttribute('href')}`,
-    );
+    throw new Error(`Control is not reachable with Tab: ${target.toString()}`);
   };
   try {
     for (const theme of ['light', 'dark']) {

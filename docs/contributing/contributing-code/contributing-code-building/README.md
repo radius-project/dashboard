@@ -592,25 +592,9 @@ routes. They do not mount replacement pages. For a smaller local run, omit
 `QUALIFICATION_FULL_HOST_MATRIX` and `QUALIFICATION_CONTAINER_IMAGE`; that
 produces external frontend evidence only.
 
-The added checks use host-owned theme controls, scan whole pages with axe, and
-fail on serious or critical findings. They also check keyboard navigation,
-resource details without reading the graph, partial failures and recovery,
-empty results, slow graph responses, repeated navigation, and two browser pages
-with independent graph controls. The scheduled workflow uses the full matrix
-and native Linux work and evidence directories. It uploads only validated
-revision/run identifiers and fixed stage outcomes through the existing bounded
-metadata helper (at most 1 KiB, retained for one day). Detailed logs,
-configuration, screenshots and browser reports stay on the disposable runner.
-They are not uploaded or retained for later review. Publishing sanitized visual
-evidence requires a separately approved policy; this workflow does not grant
-that approval.
+The added checks use host-owned theme controls, scan whole pages with axe, and fail on serious or critical findings. They also check keyboard navigation, resource details without reading the graph, partial failures and recovery, empty results, slow graph responses, repeated navigation, and two browser pages with independent graph controls. The scheduled workflow uses the full matrix and native Linux work and evidence directories. It uploads only validated revision/run identifiers and the Phase 7 `qualification` stage outcome through the bounded metadata helper's `evidence <output-file> phase7` command (at most 1 KiB, retained for one day). Detailed logs, configuration, screenshots and browser reports stay on the disposable runner. They are not uploaded or retained for later review. Publishing sanitized visual evidence requires a separately approved policy; this workflow does not grant that approval.
 
-`source-files.json` records the checked source revision and file hashes. The
-installed runner requires a clean source snapshot. Existing receipts still
-bind package archives and lockfiles. Under `browser/phase7-*`, retain full axe reports, screenshots,
-computed styles and `checks.json`, including failed runs. Screenshots are
-**unreviewed captures**, not approved visual baselines. `phase7.complete` remains
-`false`, even when the implemented checks pass.
+`source-files.json` records the checked source revision and file hashes. The installed runner requires a clean source snapshot. Existing receipts still bind package archives and lockfiles. Under `browser/phase7-*`, retain full axe reports, screenshots, computed styles and `checks.json`, including failed runs. Screenshots are **captures not yet reviewed**, not approved visual baselines. `phase7.complete` remains `false`, even when the implemented checks pass.
 
 The weekly workflow is not active until this file set reaches the default
 branch. The clean-consumer fixes from
