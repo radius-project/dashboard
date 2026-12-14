@@ -142,11 +142,11 @@ async function main() {
           import React from 'react';
           import {createRoot} from 'react-dom/client';
           import {flushSync} from 'react-dom';
-          import {RadiusGraph} from '@radius-project/graph-react';
+          import {RadiusGraph} from '@radius-project/react-graph';
           import {AppGraph,ResourceNode} from '@radapp.io/rad-components';
           import {ReactFlow, ReactFlowProvider} from 'reactflow';
           import {legacyGraphToLive} from 'qualification-live-adapter';
-          import '@radius-project/graph-react/styles.css';
+          import '@radius-project/react-graph/styles.css';
           import 'reactflow/dist/style.css';
           const fixtures = ${JSON.stringify(fixtures)};
           let root = createRoot(document.getElementById('root'));

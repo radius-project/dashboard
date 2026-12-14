@@ -14,7 +14,7 @@ It is only meant for local development, and the setup for it can be found inside
 
 ## Graph tab and shared libraries
 
-The Application graph tab renders with `RadiusGraph` from `@radius-project/graph-react`, built from ai-extensions `main`. The dashboard owns the connection and query behavior described below.
+The Application graph tab renders with `RadiusGraph` from `@radius-project/react-graph`, built from the immutable ai-extensions merge commit for pull request 1423. The dashboard owns the connection and query behavior described below.
 
 ## Connection selection
 
@@ -146,7 +146,7 @@ checksums and generated host install settings. The
 covers verification, clean-host testing and setup. This avoids manual archive
 selection and does not publish an npm package.
 
-Shared library version `0.1.0` is development metadata, not proof of a registry release. Repository builds use two vendored archives, built from ai-extensions `main`, and relative file resolutions. `vendor/shared-libraries/candidate.json` records the source revision, hashes, build commands, and licenses. See the [candidate preflight instructions](../../docs/contributing/contributing-code/contributing-code-building/README.md#shared-library-candidate-preflight) for the checks. Public registry distribution remains unqualified until an approved release.
+Shared library version `0.1.0` is development metadata, not proof of a registry release. Repository builds use two vendored archives built from ai-extensions merge commit `be3d28b57fb7b53072e8b21885401af046a6473d`, with repository-relative file resolutions. `vendor/shared-libraries/candidate.json` records the source revision, hashes, build commands, and licenses. See the [candidate preflight instructions](../../docs/contributing/contributing-code/contributing-code-building/README.md#shared-library-candidate-preflight) for the checks. Public registry distribution remains unqualified until an approved release.
 
 ## Test ownership
 
@@ -159,16 +159,9 @@ Shared library version `0.1.0` is development metadata, not proof of a registry 
 
 ### Ownership after the main restoration
 
-The Phase 5/6 review uses dashboard main `4da333b1` (#451), not the earlier
-extraction plan. The committed development pair comes from ai-extensions
-`04d780b7`; `candidate.json` records its exact archive and CSS hashes. Producer
-main `ef304d3a` has the same public library sources and archive bytes. A producer
-library or Headlamp check is not dashboard host qualification.
+The Phase 5/6 review uses dashboard main `4da333b1` (#451), not the earlier extraction plan. The committed development pair now comes from the immutable ai-extensions merge commit for pull request 1423; `candidate.json` records its exact archive and public-entry hashes. The producer's React 18/19 library integration checks do not qualify the dashboard host.
 
-The boundary is the **packed public API**, not every symbol in the producer's
-source tree. Core exports `/domain` and `/graph`; graph-react exports the live
-renderer and its CSS. Core has no public query or recipe client. Graph-react has
-no Flow11 compatibility entry. No new library export is required by these gates.
+The boundary is the **packed public API**, not every symbol in the producer's source tree. Core exports `/domain` and `/graph`; react-graph exports the live renderer, brand entry, and CSS. Core has no public query or recipe client. `react-graph` has no Flow11 compatibility entry. No new library export is required by these gates.
 
 | Behavior and current consumers | Keep or move | Reason to move | Reason not to move; current recommendation |
 | --- | --- | --- | --- |
@@ -177,8 +170,8 @@ no Flow11 compatibility entry. No new library export is required by these gates.
 | Complete graph-load deadline, cancellation and stale-response suppression; ApplicationTab | Keep in dashboard | A shared lifecycle utility could be reused by another query UI | The ten-second budget and route/unmount behavior belong to this UI, not the pure normalizer. Preserve the current hook and host override. |
 | Recipe inventory/aggregation and display rows; environment and recipe pages | Keep in dashboard | Pure recipe data types may help a second inventory consumer | Planned Bicep recipe enrichment is not live environment inventory. Keep inline/pack selection and display policy local; do not depend on source-only orchestration. |
 | Legacy gateway direction, duplicate policy and navigation-ID shape; live adapter and public compatibility callers | Keep in dashboard | A versioned legacy adapter might serve another legacy payload consumer | Generic core direction and structured identities intentionally differ. Keep the wrapper/adapter; changing the normalizer would alter other hosts. |
-| Public AppGraph/ResourceNode, React Flow 11 provider and topology records; rad-components callers | Keep in dashboard | Another verified Flow11 consumer could justify a separate compatibility package | Current graph-react uses Flow12 and exports no compat API. Preserve the public dashboard contract and its separate browser tests; keep Flow11 out of live plugin bundles. |
-| SVG decode fallback; dashboard live graph, potentially other RadiusGraph hosts | Keep local now; consider graph-react later | Both mask and image decoding are renderer concerns shared by hosts such as Canvas | A move needs a stable error/warning callback and lifecycle tests for both render paths. The current preload fallback works. Smallest future contract: renderer-owned decode fallback plus an optional typed diagnostic; no DOM code in core. |
+| Public AppGraph/ResourceNode, React Flow 11 provider and topology records; rad-components callers | Keep in dashboard | Another verified Flow11 consumer could justify a separate compatibility package | Current react-graph uses React Flow 13 and exports no compat API. Preserve the public dashboard contract and its separate browser tests; keep Flow11 out of live plugin bundles. |
+| SVG decode fallback; dashboard live graph, potentially other RadiusGraph hosts | Keep local now; consider react-graph later | Both mask and image decoding are renderer concerns shared by hosts such as Canvas | A move needs a stable error/warning callback and lifecycle tests for both render paths. The current preload fallback works. Smallest future contract: renderer-owned decode fallback plus an optional typed diagnostic; no DOM code in core. |
 
 Use the existing core identity parser, graph context key and live normalizer,
 and the existing `RadiusGraph` props/callbacks. Keep dashboard data acquisition

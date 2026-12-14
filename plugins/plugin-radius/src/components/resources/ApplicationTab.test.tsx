@@ -9,7 +9,7 @@ import {
   RadiusGraph,
   RadiusGraphProps,
   GraphNodeData,
-} from '@radius-project/graph-react';
+} from '@radius-project/react-graph';
 import { RadiusApi } from '../../api';
 import { RadiusApiImpl } from '../../api/api';
 import { radiusApiRef } from '../../api/ref';
@@ -19,7 +19,7 @@ import { withRadiusConnection } from '../../connection';
 import { connectionKey } from '../../api/connections';
 
 // Renderer behavior is covered in Chromium; this suite checks the host adapter.
-jest.mock('@radius-project/graph-react', () => ({
+jest.mock('@radius-project/react-graph', () => ({
   RadiusGraph: jest.fn(({ graph }: RadiusGraphProps) => (
     <div data-testid="graph-adapter">
       {graph.resources.map(resource => (

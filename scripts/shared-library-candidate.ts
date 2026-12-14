@@ -14,9 +14,11 @@ interface ArchiveIdentity {
 export interface SharedLibraryCandidate {
   sourceRevision: string;
   core: ArchiveIdentity;
-  graphReact: ArchiveIdentity & {
+  reactGraph: ArchiveIdentity & {
     stylesSha256: string;
     baseSha256: string;
+    brandSha256: string;
+    brandTypesSha256: string;
   };
 }
 
@@ -159,9 +161,9 @@ export function verifySharedLibraryCandidate(
   }
   const core = readArchive(candidate.core, directory, '@radius-project/core');
   const graph = readArchive(
-    candidate.graphReact,
+    candidate.reactGraph,
     directory,
-    '@radius-project/graph-react',
+    '@radius-project/react-graph',
   );
   if (Object.hasOwn(core.manifest.exports, '.')) {
     throw new Error(
@@ -174,6 +176,8 @@ export function verifySharedLibraryCandidate(
   }
   publicFile(graph, '.', 'types');
   publicFile(graph, '.', 'import');
+  const brand = publicFile(graph, './brand', 'import');
+  const brandTypes = publicFile(graph, './brand', 'types');
   const compatibilityEntries = ['./compat', './compat/reactflow11'];
   const hasCompatibility = compatibilityEntries.some(subpath =>
     Object.hasOwn(graph.manifest.exports, subpath),
@@ -197,13 +201,23 @@ export function verifySharedLibraryCandidate(
   const base = publicFile(graph, './base.css');
   assertDigest(
     readMember(graph.file, `package/${styles}`),
-    candidate.graphReact.stylesSha256,
+    candidate.reactGraph.stylesSha256,
     'Graph stylesheet',
   );
   assertDigest(
     readMember(graph.file, `package/${base}`),
-    candidate.graphReact.baseSha256,
+    candidate.reactGraph.baseSha256,
     'Graph base stylesheet',
+  );
+  assertDigest(
+    readMember(graph.file, `package/${brand}`),
+    candidate.reactGraph.brandSha256,
+    'Graph brand entry',
+  );
+  assertDigest(
+    readMember(graph.file, `package/${brandTypes}`),
+    candidate.reactGraph.brandTypesSha256,
+    'Graph brand declarations',
   );
   if (
     graph.manifest.dependencies?.['@radius-project/core'] !==
@@ -225,8 +239,21 @@ export function verifySharedLibraryCandidate(
       path.join(path.resolve(consumerRoot), 'package.json'),
     );
     const coreEntry = consumerRequire.resolve('@radius-project/core/graph');
-    const graphEntry = consumerRequire.resolve('@radius-project/graph-react');
+    const graphEntry = consumerRequire.resolve('@radius-project/react-graph');
+    const graphBrand = consumerRequire.resolve(
+      '@radius-project/react-graph/brand',
+    );
     const graphRequire = createRequire(graphEntry);
+    if (
+      !isInsidePath(
+        path.dirname(
+          consumerRequire.resolve('@radius-project/react-graph/package.json'),
+        ),
+        graphBrand,
+      )
+    ) {
+      throw new Error('Graph brand entry resolves outside the candidate');
+    }
     if (
       fs.realpathSync(coreEntry) !==
       fs.realpathSync(graphRequire.resolve('@radius-project/core/graph'))
@@ -239,7 +266,7 @@ export function verifySharedLibraryCandidate(
       consumerRequire.resolve('@radius-project/core/package.json'),
     );
     const graphRoot = path.dirname(
-      consumerRequire.resolve('@radius-project/graph-react/package.json'),
+      consumerRequire.resolve('@radius-project/react-graph/package.json'),
     );
     verifyInstalledArchive(core, coreRoot, consumerRoot);
     verifyInstalledArchive(graph, graphRoot, consumerRoot);
@@ -254,7 +281,7 @@ export function verifySharedLibraryCandidate(
           name: `Graph${subpath.slice(1)}`,
           require: createRequire(
             consumerRequire.resolve(
-              `@radius-project/graph-react${subpath.slice(1)}`,
+              `@radius-project/react-graph${subpath.slice(1)}`,
             ),
           ),
         }))
@@ -309,11 +336,13 @@ export function verifySharedLibraryCandidate(
     stage: consumerRoot ? 'installed-bytes' : 'archive-bytes',
     sourceRevision: candidate.sourceRevision,
     core: { version: core.manifest.version, sha256: candidate.core.sha256 },
-    graphReact: {
+    reactGraph: {
       version: graph.manifest.version,
-      sha256: candidate.graphReact.sha256,
-      stylesSha256: candidate.graphReact.stylesSha256,
-      baseSha256: candidate.graphReact.baseSha256,
+      sha256: candidate.reactGraph.sha256,
+      stylesSha256: candidate.reactGraph.stylesSha256,
+      baseSha256: candidate.reactGraph.baseSha256,
+      brandSha256: candidate.reactGraph.brandSha256,
+      brandTypesSha256: candidate.reactGraph.brandTypesSha256,
     },
     hostQualified: false,
   };

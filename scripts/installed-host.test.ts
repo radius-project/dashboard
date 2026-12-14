@@ -334,8 +334,8 @@ test('IA-04/06/08: require compiled candidates and CSS, reject source and old re
       'node_modules/@internal/plugin-radius/dist/api/query.esm.js',
       'node_modules/@internal/plugin-radius/dist/components/resources/legacyGraph.esm.js',
       'node_modules/@radius-project/core/dist/graph.js',
-      'node_modules/@radius-project/graph-react/dist/index.js',
-      'node_modules/@radius-project/graph-react/dist/styles.css',
+      'node_modules/@radius-project/react-graph/dist/index.js',
+      'node_modules/@radius-project/react-graph/dist/styles.css',
     ].map(file => write(file));
     assert.doesNotThrow(() => assertProductionInputs(root, inputs));
     assert.doesNotThrow(() =>
@@ -390,7 +390,7 @@ test('IA-03: plugin must resolve the forwarding archive and shared candidates di
   for (const appOnly of [false, true]) {
     for (const duplicate of [
       undefined,
-      '@radius-project/graph-react',
+      '@radius-project/react-graph',
       '@radapp.io/rad-components',
     ]) {
       fixture((root, write) => {
@@ -420,13 +420,13 @@ test('IA-03: plugin must resolve the forwarding archive and shared candidates di
         write('node_modules/@radius-project/core/dist/graph.js');
         write('node_modules/@radius-project/core/dist/domain.js');
         write(
-          'node_modules/@radius-project/graph-react/package.json',
+          'node_modules/@radius-project/react-graph/package.json',
           JSON.stringify({
-            name: '@radius-project/graph-react',
+            name: '@radius-project/react-graph',
             main: 'dist/index.js',
           }),
         );
-        write('node_modules/@radius-project/graph-react/dist/index.js');
+        write('node_modules/@radius-project/react-graph/dist/index.js');
         if (duplicate) {
           write(
             `${appOnly ? 'packages/app/' : ''}node_modules/@internal/plugin-radius/node_modules/${duplicate}/package.json`,

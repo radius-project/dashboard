@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseResourceId } from '@radapp.io/rad-components/resourceId';
 import type { LiveGraph } from '@radius-project/core/graph';
-import { RadiusGraph } from '@radius-project/graph-react';
-import '@radius-project/graph-react/styles.css';
+import { RadiusGraph } from '@radius-project/react-graph';
+import '@radius-project/react-graph/styles.css';
 import {
   InfoCard,
   Progress,

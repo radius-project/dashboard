@@ -1113,7 +1113,7 @@ test('release asset preparation binds the transfer archive to its sidecar and qu
           [
             '@internal/plugin-radius',
             '@radius-project/core',
-            '@radius-project/graph-react',
+            '@radius-project/react-graph',
             '@radapp.io/rad-components',
           ].map((name, i) => [
             name,

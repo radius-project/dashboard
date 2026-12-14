@@ -1,48 +1,50 @@
 {
-  "status": "Development-only archives rebuilt from ai-extensions main 04d780b7, which includes merged pull request 1283. The compiled pair is byte-identical to the previous main pair. The dashboard supplies the resource-ID compatibility wrapper, query client, legacy gateway direction rule, and browser image-error fallback. Not a published release.",
-  "sourceRevision": "04d780b72f7ed93f3330b5946444e11193e99316",
+  "status": "Development-only archives built from the immutable ai-extensions merge commit for pull request 1423. The compiled core and react-graph pair was built and integration-tested from this exact revision; this is not a registry release.",
+  "sourceRevision": "be3d28b57fb7b53072e8b21885401af046a6473d",
   "core": {
-    "path": "radius-project-core-0.1.0-main-04d780b72f7e.tgz",
-    "sha256": "64e31db76931ffc91093088b79e1409bc00c9cade2ef0979cf2c22775a126394",
+    "path": "radius-project-core-0.1.0-be3d28b57fb7.tgz",
+    "sha256": "db0f3edd97c59fb4a30e049563c07ccecb81d515d354246f8c2af4b5cbdffd1e",
     "bytes": 20328
   },
-  "graphReact": {
-    "path": "radius-project-graph-react-0.1.0-main-04d780b72f7e.tgz",
-    "sha256": "3e6dc9928a905540341992c670aced2af392a3cfa1f3cf238e05178f7d17b4ca",
-    "bytes": 88387,
-    "stylesSha256": "b0f6a0ccaab445ded3cefdaf35f2921b9b5f212cbab9c30e3ee8f380ae8e83ff",
-    "baseSha256": "f325487e77a8c9c22f1e9197302161b03c4a04fb149cdd2ff899fa7283c64380"
+  "reactGraph": {
+    "path": "radius-project-react-graph-0.1.0-be3d28b57fb7.tgz",
+    "sha256": "11496c0e6a6a560cf66d200686c36c5e6412a34af6314fc21a8592410cc72464",
+    "bytes": 88509,
+    "stylesSha256": "c97156ebc25ed04710f67ea54c0809f0901464397b040c54f94db20d43fb7ebc",
+    "baseSha256": "49f4d5ee1e7fc72aca851e3a5e8808d77820a7891aa672a76d61fbdaca858c3f",
+    "brandSha256": "489ded50d6ae69fd1b23d243f766ed62a26f1eb9eca0b4617b4073d3230695c5",
+    "brandTypesSha256": "d1c1abf00ba962abd8a17c3f5741996d6b7d129e6649f690fbd01e3dda04cf59"
   },
   "source": {
     "repository": "https://github.com/radius-project/ai-extensions",
-    "ref": "refs/heads/main",
-    "tree": "2f22e1b699a9c432d71641ea06d18c77b8956b59",
+    "revision": "be3d28b57fb7b53072e8b21885401af046a6473d",
+    "tree": "dba52a2f72748355a48280a6e37d826e6f03ed06",
     "lockFile": "pnpm-lock.yaml",
-    "lockSha256": "147ae0e05f043015a2df74b93deecaf70ab352b4153f1d02289de6e57bfcbd76",
-    "lockGitBlob": "05ce7bdefc2411ee227e308dbf50806cdeb17b3b",
+    "lockSha256": "dd1f567e9b6a92ac1879a3f20584f5d6734940e8276c32dfd39851885db5ec31",
+    "lockGitBlob": "5e6d241ac8388afb6b5fce72e84f0fd691bc1594",
     "signatureVerifiedByConsumer": false,
-    "pullRequest": "https://github.com/radius-project/ai-extensions/pull/1283",
-    "mergedPullRequestCommit": "49f43405281af69ef5cd42a4acce6363ce70aa80",
-    "previousMainRevision": "d1fdac091afac1c1a4d69cea2415f5e3f08b8d28"
+    "pullRequest": "https://github.com/radius-project/ai-extensions/pull/1423",
+    "mergedPullRequestCommit": "be3d28b57fb7b53072e8b21885401af046a6473d",
+    "baseRevision": "fa9822f38c6573ec7cbfef3efeeb93ee89311d5f"
   },
   "build": {
-    "evidence": "Rebuilt from a clean git archive of main 04d780b7 on native WSL storage with the frozen lockfile. Existing upstream scripts built declarations, JavaScript and CSS, packed both libraries, and checked the packed output with offline React 18 and 19 consumers in real Chromium. Both archive SHA-256 values match the previous main pair exactly. Pull request 1283 changes the Canvas SDK adapter and adapter-shared exports; its stack adds core source-only orchestration, not the public graph/domain package entries. No producer files were changed.",
+    "evidence": "Built from a clean detached checkout of the exact PR 1423 merge commit using its frozen lockfile and the producer repository’s canonical library artifact integration process. The script compiled JavaScript, declarations and CSS, packed both libraries, then validated the packed outputs with offline React 18 and React 19 consumers in real Chromium. Tarball names, package identities, versions, public exports, stylesheet hashes and complete archive SHA-256 digests were inspected from the resulting archives. No producer source was changed and no registry publication was performed.",
     "sourceStatusBeforeBuild": "",
-    "node": "24.22.0",
+    "node": "24.22.2",
     "pnpm": "12.15.0",
-    "platform": "linux-arm64, WSL Ubuntu",
+    "platform": "win32 x64",
     "commands": [
       {
-        "command": "pnpm install --frozen-lockfile",
-        "result": "passed; frozen lockfile"
+        "command": "fnm exec --using=24.22.2 pnpm install --frozen-lockfile",
+        "result": "passed; producer lockfile unchanged; pnpm 12.15.0"
       },
       {
-        "command": "pnpm run test:integration:libraries",
-        "result": "passed: React 18 and 19 runtime, declarations, browser bundle, real Chromium, CSS isolation, peer identity and installed archive integrity (offline)"
+        "command": "fnm exec --using=24.22.2 pnpm run test:integration:libraries",
+        "result": "passed; producer packed libraries; React 18 and React 19 runtime, declarations, browser bundle, real Chromium, CSS isolation, peer identity and installed archive integrity"
       },
       {
-        "command": "sha256sum .artifacts/libraries/packages/*.tgz",
-        "result": "passed; the integration script packed the two archives recorded above; both hashes match the previous main pair"
+        "command": "Inspect built archives with Python tarfile and hashlib",
+        "result": "passed; verified @radius-project/core@0.1.0 and @radius-project/react-graph@0.1.0 identities, archive SHA-256, public JS/declaration entries, CSS/base CSS, license files and third-party notices"
       }
     ]
   },
@@ -53,9 +55,11 @@
       "dist/graph/index.js": "9e1fd6e1eb12f89cc664218269d774b2a76d07b93f0ba4387b9aff014c96a92c",
       "dist/domain/index.js": "39efac2a5a3ec254d30840ea8cc52261c03b3bf6e6dfb9b1a88563263b8e671b"
     },
-    "graphReact": {
+    "reactGraph": {
       "dist/index.d.ts": "2ea55b43853f037c0618a8fe9e5f6aec2c0fc75bae377dfbbb922f578ffe723d",
-      "dist/index.js": "61c54f4b83029df80198d9788236c519c07700e9be852590cd7b6cc7ab6837d3"
+      "dist/index.js": "cf536710aaeb28dccf0c4e79bf3be548e3e57b47d9be00e6cb66df6bbc1e22e5",
+      "dist/brand.d.ts": "d1c1abf00ba962abd8a17c3f5741996d6b7d129e6649f690fbd01e3dda04cf59",
+      "dist/brand.js": "489ded50d6ae69fd1b23d243f766ed62a26f1eb9eca0b4617b4073d3230695c5"
     }
   },
   "licenses": [
@@ -66,27 +70,26 @@
       "sha256": "b7158de9a675ab1dda091e6df12dec985ca9e245e4df44b2326b0123fac327c8"
     },
     {
-      "package": "@radius-project/graph-react",
+      "package": "@radius-project/react-graph",
       "archivePath": "dist/LICENSE",
-      "file": "licenses/graph-react.LICENSE",
+      "file": "licenses/react-graph.LICENSE",
       "sha256": "b7158de9a675ab1dda091e6df12dec985ca9e245e4df44b2326b0123fac327c8"
     },
     {
-      "package": "@radius-project/graph-react",
+      "package": "@radius-project/react-graph",
       "archivePath": "dist/THIRD_PARTY_NOTICES.txt",
-      "file": "licenses/graph-react.THIRD_PARTY_NOTICES.txt",
+      "file": "licenses/react-graph.THIRD_PARTY_NOTICES.txt",
       "sha256": "cf578734ce26b0dca3d578e381b543e958abdde9838f664a2e8650536c1da8c3"
     }
   ],
   "limits": [
     "Version 0.1.0 is package metadata, not a registry publication.",
-    "Replace this pair with an archive built from a newer main when the shared libraries change or when a registry release exists.",
-    "Only this matched pair is selected by repository-relative resolutions, including the graph-to-core dependency.",
-    "Library smoke checks do not qualify dashboard consumers, installed hosts, containers, or cloud deployments.",
+    "The vendored pair is built from the exact ai-extensions pull request 1423 merge commit and is selected only by repository-relative file resolutions.",
+    "Library integration checks do not qualify dashboard consumers, installed hosts, containers, or cloud deployments.",
     "The dashboard wraps the shared resource-ID parser to retain its plane:string/group/type/name contract, and keeps its query client and resource and recipe types locally.",
     "The dashboard keeps the legacy gateway and route edge-direction rule and applies it before normalizeLiveGraph.",
-    "The reactflow 11 AppGraph in rad-components stays in the dashboard because graph-react has no compat entry.",
+    "The reactflow 11 AppGraph in rad-components stays in the dashboard; the shared react-graph package uses @xyflow/react 13.",
     "ApplicationTab feeds the live path of RadiusGraph, which shows raw provisioning text, the details status row and live warnings.",
-    "No publication, merge, or live deployment was performed."
+    "No publication or live deployment was performed."
   ]
 }

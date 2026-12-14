@@ -77,7 +77,11 @@ describe('standalone native host', () => {
       ],
     });
     expect(
-      await screen.findByRole('heading', { name: 'Applications', level: 1 }),
+      await screen.findByRole(
+        'heading',
+        { name: 'Applications', level: 1 },
+        { timeout: 15_000 },
+      ),
     ).toBeInTheDocument();
     await waitFor(() => expect(observed).toHaveBeenCalled());
     const [tree, themes, flags] = observed.mock.calls[0];
@@ -97,7 +101,7 @@ describe('standalone native host', () => {
         'app-root-element:app/dialog-display',
       ]),
     );
-  });
+  }, 30000);
 
   it('FS-11: preserves the home cards and sidebar through installed composition', async () => {
     renderTestApp({

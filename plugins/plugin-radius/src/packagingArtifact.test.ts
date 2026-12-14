@@ -186,11 +186,11 @@ beforeAll(() => {
     );
     const sharedReceipt = readJson<{
       core: { path: string };
-      graphReact: { path: string };
+      reactGraph: { path: string };
     }>(sharedReceiptPath);
     for (const [name, archive] of [
       ['core', sharedReceipt.core.path],
-      ['graph-react', sharedReceipt.graphReact.path],
+      ['react-graph', sharedReceipt.reactGraph.path],
     ]) {
       extractArchive(
         path.join(repoRoot, 'vendor', 'shared-libraries', archive),
@@ -545,7 +545,7 @@ afterAll(() => {
       }),
     ).toBe(path.join(graphInstall, 'package.json'));
     for (const origin of [pluginInstall, graphInstall]) {
-      for (const name of ['core', 'graph-react']) {
+      for (const name of ['core', 'react-graph']) {
         expect(
           require.resolve(`@radius-project/${name}/package.json`, {
             paths: [origin],
