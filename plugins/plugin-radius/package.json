@@ -51,7 +51,7 @@
     "@radapp.io/rad-components": "workspace:^",
     "@radius-project/core": "0.1.0",
     "@radius-project/graph-react": "0.1.0",
-    "react-error-boundary": "^6.1.6",
+    "react-error-boundary": "^6.1.7",
     "react-use": "^17.6.1"
   },
   "peerDependencies": {
@@ -80,7 +80,7 @@
     "esbuild": "0.28.1",
     "jest": "^30.5.2",
     "jest-canvas-mock": "^2.5.8",
-    "msw": "^3.0.9",
+    "msw": "^3.0.10",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.30.2"

@@ -64,7 +64,7 @@
     "reactflow": "^11.11.4",
     "storybook": "^11.0.3",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1"
+    "vite": "^8.4.2"
   },
   "peerDependencies": {
     "react": "^18.3.1",
