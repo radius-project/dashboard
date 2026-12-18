@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { Table, TableColumn, Link } from '@backstage/core-components';
-import { Checkbox, FormControlLabel, Box } from '@material-ui/core';
+import { Checkbox, FormControlLabel, Box, Typography } from '@material-ui/core';
 import { useApi, useRouteRef } from '@backstage/core-plugin-api';
 import { radiusApiRef } from '../../api/ref';
 import { resourceTypeDetailPageRouteRef } from '../../routes';
@@ -84,7 +84,7 @@ export const ResourceTypesTable = (props: { title: string }) => {
         <Table
           key={`table-${showOtherResourceTypes}`}
           title={props.title}
-          options={{ search: false, paging: false }}
+          options={{ search: false, paging: false, draggable: false }}
           columns={columns}
           data={filteredData}
         />
@@ -98,9 +98,13 @@ export const ResourceTypesTable = (props: { title: string }) => {
               />
             }
             label={
-              <span style={{ color: '#656d76', fontSize: '14px' }}>
+              <Typography
+                component="span"
+                color="textSecondary"
+                variant="body2"
+              >
                 Show all resource types
-              </span>
+              </Typography>
             }
           />
         </Box>

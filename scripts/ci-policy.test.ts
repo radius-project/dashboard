@@ -209,6 +209,74 @@ test('failure evidence is bounded metadata, never arbitrary diagnostic text', ()
   assert.throws(() => failureEvidence('not-a-sha', '123', results));
 });
 
+test('Phase 7 uploads only bounded metadata, never the detailed evidence directory', () => {
+  const workflow = fs.readFileSync(
+    path.resolve('.github', 'workflows', 'phase7-reliability.yml'),
+    'utf8',
+  );
+  assert.match(workflow, /id: qualification/);
+  assert.match(
+    workflow,
+    /PHASE7_QUALIFICATION: \$\{\{ steps\.qualification\.outcome \}\}/,
+  );
+  assert.match(
+    workflow,
+    /if: always\(\)\n[\s\S]*run: node scripts\/ci-policy\.ts evidence "\$\{RUNNER_TEMP\}\/phase7-summary\.json" phase7/,
+  );
+  const uploads = workflow.split(/uses: actions\/upload-artifact@/).slice(1);
+  assert.equal(uploads.length, 1);
+  assert.deepEqual(
+    uploads[0].match(/^\s+path:.*$/gm)?.map(line => line.trim()),
+    ['path: ${{ runner.temp }}/phase7-summary.json'],
+  );
+  assert.match(uploads[0], /if-no-files-found: error/);
+  assert.match(uploads[0], /retention-days: 1\s*$/);
+});
+
+test('Phase 7 evidence reports only its qualification stage and rejects diagnostic text', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phase7-evidence-'));
+  const output = path.join(root, 'evidence.json');
+  const env = {
+    ...process.env,
+    GITHUB_SHA: 'a'.repeat(40),
+    GITHUB_RUN_ID: '123',
+    PHASE6_UNIT: 'failure',
+    PHASE7_QUALIFICATION: 'success',
+  };
+  const run = (phase = 'phase7') =>
+    execFileSync(
+      process.execPath,
+      [path.resolve('scripts', 'ci-policy.ts'), 'evidence', output, phase],
+      { env, stdio: 'pipe' },
+    );
+  try {
+    for (const outcome of ['success', 'failure', 'cancelled', 'skipped', '']) {
+      env.PHASE7_QUALIFICATION = outcome;
+      run();
+      const content = fs.readFileSync(output, 'utf8');
+      assert(Buffer.byteLength(content) <= 1024);
+      assert.deepEqual(JSON.parse(content), {
+        revision: 'a'.repeat(40),
+        run: '123',
+        stages: { qualification: outcome || 'skipped' },
+      });
+    }
+    env.PHASE7_QUALIFICATION = 'Authorization: Bearer secret';
+    assert.throws(run);
+    assert.throws(() => run('unknown'));
+    assert.throws(() =>
+      failureEvidence(
+        'a'.repeat(40),
+        '123',
+        { installed: 'success' },
+        'phase7',
+      ),
+    );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('evidence CLI defaults unset and empty outcomes without accepting invalid text', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'phase6-evidence-'));
   const output = path.join(root, 'evidence.json');

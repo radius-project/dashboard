@@ -74,6 +74,7 @@ const EnvironmentListPageContent = ({
                 Filter by Resource Group
               </InputLabel>
               <Select
+                id="environment-resource-group"
                 labelId="environment-filter-resource-group"
                 value={selectedGroup}
                 onChange={evt => handleGroupChange(evt.target.value as string)}

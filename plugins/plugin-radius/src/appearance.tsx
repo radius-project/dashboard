@@ -1,4 +1,5 @@
 import React, { ComponentType } from 'react';
+import { Box } from '@material-ui/core';
 import { ThemeProvider, useTheme, type Theme } from '@material-ui/core/styles';
 import {
   ThemeProvider as Mui5ThemeProvider,
@@ -17,7 +18,8 @@ const createRadiusTheme = (variant: 'light' | 'dark') =>
     ...createBaseThemeOptions({
       palette: {
         ...palettes[variant],
-        primary: { main: '#db4c24' },
+        primary: { main: variant === 'dark' ? '#ff9a76' : '#b83a18' },
+        text: { secondary: variant === 'dark' ? '#b3b3b3' : '#595959' },
       },
     }),
     defaultPageTheme: 'other',
@@ -54,7 +56,14 @@ export const withRadiusTheme = (Component: ComponentType) => {
     return (
       <Mui5ThemeProvider theme={theme.v5}>
         <ThemeProvider theme={theme.v4}>
-          <Component />
+          <Box
+            data-radius-page=""
+            bgcolor="background.default"
+            color="text.primary"
+            fontFamily="fontFamily"
+          >
+            <Component />
+          </Box>
         </ThemeProvider>
       </Mui5ThemeProvider>
     );

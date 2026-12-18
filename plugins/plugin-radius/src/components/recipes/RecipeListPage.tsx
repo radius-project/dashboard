@@ -53,6 +53,7 @@ export const RecipeListPageContent2 = ({
           <InputLabel id="recipes-select-environment">Environment</InputLabel>
 
           <Select
+            id="recipe-environment"
             labelId="recipes-select-environment"
             value={env?.id ?? ''}
             onChange={evt => setSelected(evt.target.value as string)}

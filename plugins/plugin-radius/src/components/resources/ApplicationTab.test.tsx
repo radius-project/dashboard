@@ -1,7 +1,13 @@
 import React from 'react';
 import { createHash } from 'node:crypto';
 import { renderInTestApp, TestApiProvider } from '@backstage/test-utils';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { errorApiRef } from '@backstage/core-plugin-api';
 import { useLocation } from 'react-router-dom';
@@ -28,7 +34,6 @@ jest.mock('@radius-project/graph-react', () => ({
           className="react-flow__node"
           data-id={resource.id}
         >
-          <span>{resource.name}</span>
           {resource.icon && (
             <img
               data-radius-part="icon"
@@ -250,6 +255,166 @@ describe('ApplicationTab host adapter', () => {
       expect(normalized.resources[0].icon).toBe(expectedIcon);
     },
   );
+  it('provides resource information and mounted links without reading graph cards', async () => {
+    await renderTab(
+      {
+        getApplicationGraph: jest.fn().mockResolvedValue({
+          graph: graphResponse,
+          context: {
+            connectionId: 'host',
+            plane: { type: 'radius', name: 'local' },
+            applicationId: application,
+          },
+        }),
+      },
+      application,
+      '/nested/plugins/radius',
+    );
+    const table = await screen.findByRole('table', {
+      name: 'Graph resource information',
+    });
+    const edge = within(table).getByRole('row', { name: /edge.*Pending/ });
+    expect(within(edge).getByRole('rowheader')).toHaveTextContent(gateway);
+    expect(edge).toHaveTextContent('Applications.Core/gateways');
+    expect(within(edge).getByRole('listitem')).toHaveTextContent(container);
+    expect(within(edge).getByRole('link', { name: 'edge' })).toHaveAttribute(
+      'href',
+      '/nested/plugins/radius/resources/test-group/Applications.Core/gateways/edge/overview',
+    );
+    expect(
+      within(table).getByRole('row', { name: /frontend.*Succeeded/ }),
+    ).toHaveTextContent('None reported');
+  });
+
+  it.each([
+    '/subscriptions/test-subscription/resourceGroups/test-group/providers/Microsoft.Storage/storageAccounts/storage',
+    `${container}/replicas/replica`,
+    container.replace('/radius/local/', '/radius/other/'),
+  ])('renders non-routable graph resources as plain text: %s', async id => {
+    await renderTab({
+      getApplicationGraph: jest.fn().mockResolvedValue({
+        graph: {
+          resources: [
+            ...graphResponse.resources,
+            { id, name: 'external-resource', type: 'Radius.Test/widgets' },
+          ],
+        },
+        context: {
+          connectionId: 'host',
+          plane: { type: 'radius', name: 'local' },
+          applicationId: application,
+        },
+      }),
+    });
+    const table = await screen.findByRole('table', {
+      name: 'Graph resource information',
+    });
+    const row = within(table).getByRole('row', { name: /external-resource/ });
+    expect(row).toHaveTextContent(id);
+    expect(within(row).queryByRole('link')).not.toBeInTheDocument();
+    expect(within(table).getByRole('link', { name: 'frontend' })).toBeVisible();
+    expect(screen.getByTestId('graph-adapter')).toBeVisible();
+  });
+
+  it.each([false, true])(
+    'reports skipped records without claiming the response was empty (mixed=%s)',
+    async mixed => {
+      await renderTab({
+        getApplicationGraph: jest.fn().mockResolvedValue({
+          graph: {
+            resources: [
+              { name: 'missing-id', type: 'Applications.Core/containers' },
+              { id: gateway, name: 'missing-type' },
+              ...(mixed ? graphResponse.resources : []),
+            ],
+          },
+          context: {
+            connectionId: 'host',
+            plane: { type: 'radius', name: 'local' },
+            applicationId: application,
+          },
+        }),
+      });
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: /Incomplete graph information/,
+        }),
+      );
+      expect(
+        screen.getByText(
+          '2 resource records were skipped because an ID or type was missing.',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.queryByText('No resources were returned for this application.'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryAllByRole('table', { name: 'Graph resource information' }),
+      ).toHaveLength(mixed ? 1 : 0);
+      expect(screen.queryAllByRole('link', { name: 'frontend' })).toHaveLength(
+        mixed ? 1 : 0,
+      );
+      expect(
+        screen.queryAllByText(
+          'No usable resources were returned for this application.',
+        ),
+      ).toHaveLength(mixed ? 0 : 1);
+    },
+  );
+
+  it('distinguishes an empty graph from a graph retrieval failure', async () => {
+    await renderTab({
+      getApplicationGraph: jest.fn().mockResolvedValue({
+        graph: { name: 'test-app', resources: [] },
+        context: {
+          connectionId: 'host',
+          plane: { type: 'radius', name: 'local' },
+          applicationId: application,
+        },
+      }),
+    });
+    expect(
+      await screen.findByText(
+        'No resources were returned for this application.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('distinguishes records rejected by normalization from an empty response', async () => {
+    await renderTab({
+      getApplicationGraph: jest.fn().mockResolvedValue({
+        graph: {
+          resources: [
+            {
+              id: 'not-a-resource-id',
+              name: 'invalid',
+              type: 'Radius.Test/widgets',
+            },
+          ],
+        },
+        context: {
+          connectionId: 'host',
+          plane: { type: 'radius', name: 'local' },
+          applicationId: application,
+        },
+      }),
+    });
+    expect(
+      await screen.findByText(
+        'No usable resources were returned for this application.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('No resources were returned for this application.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Incomplete graph information/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
   it.each(['Applications.Core', 'Radius.Core'])(
     'GU-10 / E2E-19: renders %s with real context and the single legacy direction policy',
     async namespace => {
@@ -349,29 +514,36 @@ describe('ApplicationTab host adapter', () => {
     },
   );
 
-  it('reports an error for a node whose id is not a resource id', async () => {
-    await renderTab({
-      getApplicationGraph: jest.fn().mockResolvedValue({
-        graph: graphResponse,
-        context: {
-          connectionId: 'host',
-          plane: { type: 'radius', name: 'local' },
-          applicationId: application,
-        },
-      }),
-    });
+  it.each([
+    'resource-0',
+    container.replace('/radius/local/', '/radius/other/'),
+  ])(
+    'reports an error instead of opening an unsupported graph node: %s',
+    async id => {
+      await renderTab({
+        getApplicationGraph: jest.fn().mockResolvedValue({
+          graph: graphResponse,
+          context: {
+            connectionId: 'host',
+            plane: { type: 'radius', name: 'local' },
+            applicationId: application,
+          },
+        }),
+      });
 
-    await screen.findByText('frontend');
-    const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0].callbacks;
-    const bare = { id: 'resource-0' } as GraphNodeData;
-    expect(() => act(() => callbacks?.onNavigate?.(bare))).not.toThrow();
-    expect(screen.queryByText(/overview$/)).not.toBeInTheDocument();
-    expect(errorApi.post).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('resource-0'),
-      }),
-    );
-  });
+      await screen.findByText('frontend');
+      const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0]
+        .callbacks;
+      const bare = { id } as GraphNodeData;
+      expect(() => act(() => callbacks?.onNavigate?.(bare))).not.toThrow();
+      expect(screen.queryByText(/overview$/)).not.toBeInTheDocument();
+      expect(errorApi.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(id),
+        }),
+      );
+    },
+  );
 
   it('CN-03 / CN-04 / #356: GET and the mounted graph POST use the same resolved cluster and plane', async () => {
     const kube = {
@@ -592,6 +764,12 @@ describe('ApplicationTab host adapter', () => {
           expect.objectContaining({ id: container, connections: [] }),
         ]),
       });
+      expect(
+        await screen.findByText(/Incomplete graph information/),
+      ).toBeVisible();
+      expect(
+        screen.getByText(/Unresolved or self connection ignored:/),
+      ).toHaveTextContent(target);
     },
   );
 
