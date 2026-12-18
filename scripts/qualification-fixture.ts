@@ -126,7 +126,9 @@ export async function qualificationResponse(
     return { status: 200, body: { name: 'empty', resources: [] } };
   if (
     scenario === 'empty' &&
-    /\/(?:applications|environments|resources)\?/.test(url)
+    /\/(?:(?:Applications\.Core|Radius\.Core)\/(?:applications|environments)|resources)\?/.test(
+      url,
+    )
   )
     return { status: 200, body: { value: [] } };
   return { status: 200, body: radiusFixtureResponse(url) };

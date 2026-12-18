@@ -202,7 +202,7 @@ export const ApplicationTab = ({ application }: { application: string }) => {
         )}
         {graph.resources.length === 0 ? (
           <Typography>
-            {normalized.skippedResources
+            {value?.graph.resources.length
               ? 'No usable resources were returned for this application.'
               : 'No resources were returned for this application.'}
           </Typography>

@@ -55,6 +55,14 @@ test('empty inventory and graph do not replace detail resources or metadata', as
     await qualificationResponse(detail, 'empty'),
     await qualificationResponse(detail, 'normal'),
   );
+  const metadata =
+    '/planes/radius/local/providers/Applications.Core/resourceTypes/applications?api-version=fixture';
+  const normalMetadata = await qualificationResponse(metadata, 'normal');
+  assert.notDeepEqual(normalMetadata.body, { value: [] });
+  assert.deepEqual(
+    await qualificationResponse(metadata, 'empty'),
+    normalMetadata,
+  );
 });
 
 test('scenario control rejects unknown and non-string values', () => {

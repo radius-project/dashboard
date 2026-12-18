@@ -117,6 +117,33 @@ export async function runPhase7Journeys({
         await expect(page.getByRole('progressbar')).toHaveCount(0, {
           timeout: 15_000,
         });
+        await expect(
+          page.getByRole('button', { name: 'Retry inventory', exact: true }),
+        ).toHaveCount(0);
+        const fixtureRow = new Map([
+          ['/applications', /packed-app/],
+          ['/environments', /demo/],
+          [
+            '/recipes',
+            /Applications\.Core\/containers.*bicep.*fixture\.invalid\/inline/,
+          ],
+          ['/resources', /packed-app/],
+          ['/resource-types', /applications.*Applications\.Core/],
+        ]).get(route);
+        if (route === '/resource-types') {
+          await page
+            .getByRole('checkbox', { name: 'Show all resource types' })
+            .check();
+        }
+        if (fixtureRow) {
+          await expect(
+            page
+              .getByRole('table')
+              .getByRole('row')
+              .filter({ hasText: fixtureRow })
+              .first(),
+          ).toBeVisible();
+        }
         if (standalone) {
           await expect(page.locator('body')).toHaveAttribute(
             'data-theme-mode',

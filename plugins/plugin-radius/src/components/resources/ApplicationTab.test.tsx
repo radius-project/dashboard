@@ -382,6 +382,39 @@ describe('ApplicationTab host adapter', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('distinguishes records rejected by normalization from an empty response', async () => {
+    await renderTab({
+      getApplicationGraph: jest.fn().mockResolvedValue({
+        graph: {
+          resources: [
+            {
+              id: 'not-a-resource-id',
+              name: 'invalid',
+              type: 'Radius.Test/widgets',
+            },
+          ],
+        },
+        context: {
+          connectionId: 'host',
+          plane: { type: 'radius', name: 'local' },
+          applicationId: application,
+        },
+      }),
+    });
+    expect(
+      await screen.findByText(
+        'No usable resources were returned for this application.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('No resources were returned for this application.'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /Incomplete graph information/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
   it.each(['Applications.Core', 'Radius.Core'])(
     'GU-10 / E2E-19: renders %s with real context and the single legacy direction policy',
     async namespace => {
