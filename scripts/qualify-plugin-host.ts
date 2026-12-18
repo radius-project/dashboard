@@ -364,9 +364,11 @@ async function main() {
           !(installed && system === 'native') &&
           !new URL(url).searchParams.has('radiusConnection')
         ) {
-          await expect(target.getByRole('status')).toHaveText(
-            'Select a Radius connection to load resources.',
-          );
+          await expect(
+            target.getByRole('status').filter({
+              hasText: /^Select a Radius connection to load resources\.$/,
+            }),
+          ).toBeVisible();
           await expect(
             target.getByRole('link', { name: 'packed-app', exact: true }),
           ).toHaveCount(0);

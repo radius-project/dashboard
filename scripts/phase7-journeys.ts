@@ -117,6 +117,16 @@ export async function runPhase7Journeys({
         await expect(page.getByRole('progressbar')).toHaveCount(0, {
           timeout: 15_000,
         });
+        if (standalone) {
+          await expect(page.locator('body')).toHaveAttribute(
+            'data-theme-mode',
+            theme,
+          );
+        } else {
+          await expect(
+            page.getByRole('status', { name: 'Host theme' }),
+          ).toHaveText(theme);
+        }
         if (route.endsWith('/application'))
           await expect(
             page.getByRole('table', { name: 'Graph resource information' }),

@@ -289,6 +289,7 @@ describe('ApplicationTab host adapter', () => {
   it.each([
     '/subscriptions/test-subscription/resourceGroups/test-group/providers/Microsoft.Storage/storageAccounts/storage',
     `${container}/replicas/replica`,
+    container.replace('/radius/local/', '/radius/other/'),
   ])('renders non-routable graph resources as plain text: %s', async id => {
     await renderTab({
       getApplicationGraph: jest.fn().mockResolvedValue({
@@ -314,6 +315,52 @@ describe('ApplicationTab host adapter', () => {
     expect(within(table).getByRole('link', { name: 'frontend' })).toBeVisible();
     expect(screen.getByTestId('graph-adapter')).toBeVisible();
   });
+
+  it.each([false, true])(
+    'reports skipped records without claiming the response was empty (mixed=%s)',
+    async mixed => {
+      await renderTab({
+        getApplicationGraph: jest.fn().mockResolvedValue({
+          graph: {
+            resources: [
+              { name: 'missing-id', type: 'Applications.Core/containers' },
+              { id: gateway, name: 'missing-type' },
+              ...(mixed ? graphResponse.resources : []),
+            ],
+          },
+          context: {
+            connectionId: 'host',
+            plane: { type: 'radius', name: 'local' },
+            applicationId: application,
+          },
+        }),
+      });
+      await userEvent.click(
+        await screen.findByRole('button', {
+          name: /Incomplete graph information/,
+        }),
+      );
+      expect(
+        screen.getByText(
+          '2 resource records were skipped because an ID or type was missing.',
+        ),
+      ).toBeVisible();
+      expect(
+        screen.queryByText('No resources were returned for this application.'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryAllByRole('table', { name: 'Graph resource information' }),
+      ).toHaveLength(mixed ? 1 : 0);
+      expect(screen.queryAllByRole('link', { name: 'frontend' })).toHaveLength(
+        mixed ? 1 : 0,
+      );
+      expect(
+        screen.queryAllByText(
+          'No usable resources were returned for this application.',
+        ),
+      ).toHaveLength(mixed ? 0 : 1);
+    },
+  );
 
   it('distinguishes an empty graph from a graph retrieval failure', async () => {
     await renderTab({
@@ -434,29 +481,36 @@ describe('ApplicationTab host adapter', () => {
     },
   );
 
-  it('reports an error for a node whose id is not a resource id', async () => {
-    await renderTab({
-      getApplicationGraph: jest.fn().mockResolvedValue({
-        graph: graphResponse,
-        context: {
-          connectionId: 'host',
-          plane: { type: 'radius', name: 'local' },
-          applicationId: application,
-        },
-      }),
-    });
+  it.each([
+    'resource-0',
+    container.replace('/radius/local/', '/radius/other/'),
+  ])(
+    'reports an error instead of opening an unsupported graph node: %s',
+    async id => {
+      await renderTab({
+        getApplicationGraph: jest.fn().mockResolvedValue({
+          graph: graphResponse,
+          context: {
+            connectionId: 'host',
+            plane: { type: 'radius', name: 'local' },
+            applicationId: application,
+          },
+        }),
+      });
 
-    await screen.findByText('frontend');
-    const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0].callbacks;
-    const bare = { id: 'resource-0' } as GraphNodeData;
-    expect(() => act(() => callbacks?.onNavigate?.(bare))).not.toThrow();
-    expect(screen.queryByText(/overview$/)).not.toBeInTheDocument();
-    expect(errorApi.post).toHaveBeenCalledWith(
-      expect.objectContaining({
-        message: expect.stringContaining('resource-0'),
-      }),
-    );
-  });
+      await screen.findByText('frontend');
+      const callbacks = jest.mocked(RadiusGraph).mock.calls.at(-1)![0]
+        .callbacks;
+      const bare = { id } as GraphNodeData;
+      expect(() => act(() => callbacks?.onNavigate?.(bare))).not.toThrow();
+      expect(screen.queryByText(/overview$/)).not.toBeInTheDocument();
+      expect(errorApi.post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: expect.stringContaining(id),
+        }),
+      );
+    },
+  );
 
   it('CN-03 / CN-04 / #356: GET and the mounted graph POST use the same resolved cluster and plane', async () => {
     const kube = {

@@ -56,7 +56,12 @@ export const ApplicationTab = ({ application }: { application: string }) => {
       return {};
     }
     try {
-      return { graph: legacyGraphToLive(value.graph, value.context) };
+      return {
+        graph: legacyGraphToLive(value.graph, value.context),
+        skippedResources: value.graph.resources.filter(
+          resource => !resource.id || !resource.type,
+        ).length,
+      };
     } catch (failure) {
       return {
         error: failure instanceof Error ? failure : new Error(String(failure)),
@@ -134,6 +139,15 @@ export const ApplicationTab = ({ application }: { application: string }) => {
     return <Progress />;
   }
 
+  const canNavigate = (id: string) => {
+    const resource = parseResourceId(id);
+    return (
+      resource !== undefined &&
+      graph.context.plane.type.toLowerCase() === 'radius' &&
+      resource.plane.toLowerCase() === graph.context.plane.name.toLowerCase()
+    );
+  };
+
   return (
     <>
       <InfoCard
@@ -149,12 +163,12 @@ export const ApplicationTab = ({ application }: { application: string }) => {
             }}
             callbacks={{
               onNavigate: node => {
-                if (parseResourceId(node.id)) {
+                if (canNavigate(node.id)) {
                   navigate(resourceRoute(node.id, 'overview'));
                 } else {
                   errorApi.post(
                     new Error(
-                      `Cannot open "${node.id}": not a valid resource id.`,
+                      `Cannot open "${node.id}": invalid resource id or a different Radius plane.`,
                     ),
                   );
                 }
@@ -169,9 +183,15 @@ export const ApplicationTab = ({ application }: { application: string }) => {
           without using the graph. Connections point from this row to the listed
           resource IDs.
         </Typography>
-        {graph.warnings.length > 0 && (
+        {(graph.warnings.length > 0 || !!normalized.skippedResources) && (
           <WarningPanel title="Incomplete graph information">
             <ul>
+              {!!normalized.skippedResources && (
+                <li>
+                  {normalized.skippedResources} resource records were skipped
+                  because an ID or type was missing.
+                </li>
+              )}
               {graph.warnings.map((warning, index) => (
                 <li key={`${warning.resourceId}-${index}`}>
                   {warning.message}
@@ -182,7 +202,9 @@ export const ApplicationTab = ({ application }: { application: string }) => {
         )}
         {graph.resources.length === 0 ? (
           <Typography>
-            No resources were returned for this application.
+            {normalized.skippedResources
+              ? 'No usable resources were returned for this application.'
+              : 'No resources were returned for this application.'}
           </Typography>
         ) : (
           <TableContainer>
@@ -199,7 +221,7 @@ export const ApplicationTab = ({ application }: { application: string }) => {
                 {graph.resources.map(resource => (
                   <TableRow key={resource.id}>
                     <TableCell component="th" scope="row" role="rowheader">
-                      {parseResourceId(resource.id) ? (
+                      {canNavigate(resource.id) ? (
                         <Link to={resourceRoute(resource.id, 'overview')}>
                           {resource.name}
                         </Link>

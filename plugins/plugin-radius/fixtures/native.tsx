@@ -50,11 +50,9 @@ const host = createFrontendPlugin({
 function HostCards() {
   const [cards, setCards] = React.useState(true);
   const themeApi = useApi(appThemeApiRef);
-  const theme = useTheme();
   return (
     <main>
       <h1>Host cards</h1>
-      <output aria-label="Host theme">{theme.palette.type}</output>
       <button onClick={() => themeApi.setActiveThemeId('light')}>
         Use light theme
       </button>
@@ -122,6 +120,7 @@ const apiOverride = createFrontendModule({
 
 function Navigation() {
   const themeApi = useApi(appThemeApiRef);
+  const activeTheme = useTheme();
   const applications = useRouteRef(radius.routes.applications);
   const environments = useRouteRef(radius.routes.environments);
   const recipes = useRouteRef(radius.routes.recipes);
@@ -130,6 +129,7 @@ function Navigation() {
   const external = useRouteRef(host.externalRoutes.applications);
   return (
     <nav aria-label="Host navigation">
+      <output aria-label="Host theme">{activeTheme.palette.type}</output>
       {[
         ['Applications', applications?.()],
         ['Environments', environments?.()],
