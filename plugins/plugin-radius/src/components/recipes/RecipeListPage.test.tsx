@@ -290,7 +290,7 @@ describe('RecipeListPage', () => {
       getResourceById: jest.fn().mockResolvedValue(pack),
     });
 
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Environment' }));
+    fireEvent.mouseDown(screen.getByRole('button', { name: /^Environment/ }));
     fireEvent.click(await screen.findByRole('option', { name: 'modern' }));
     expect(await screen.findByText('Radius.Data/redisCaches')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Retry inventory' }));
@@ -298,7 +298,7 @@ describe('RecipeListPage', () => {
       await screen.findByText(/Radius inventory is out of date/),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Environment' }),
+      screen.getByRole('button', { name: /^Environment/ }),
     ).toHaveTextContent('modern');
     expect(screen.getByText('Radius.Data/redisCaches')).toBeVisible();
 
@@ -307,7 +307,7 @@ describe('RecipeListPage', () => {
       await screen.findByText('Applications.Datastores/redisCaches'),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Environment' }),
+      screen.getByRole('button', { name: /^Environment/ }),
     ).toHaveTextContent('legacy');
     expect(
       screen.queryByText('Radius.Data/redisCaches'),
@@ -434,7 +434,7 @@ describe('RecipeListPage', () => {
     );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Environment' }),
+      screen.queryByRole('button', { name: /^Environment/ }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'No Radius inventory data is available',
@@ -452,10 +452,10 @@ describe('RecipeListPage', () => {
       await screen.findByText('Applications.Datastores/redisCaches'),
     ).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Environment' }),
+      screen.getByRole('button', { name: /^Environment/ }),
     ).toHaveTextContent('legacy');
     expect(screen.queryByText('No records to display')).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('button', { name: 'Environment' }));
+    fireEvent.mouseDown(screen.getByRole('button', { name: /^Environment/ }));
     expect(await screen.findByRole('option', { name: 'legacy' })).toBeVisible();
     expect(
       screen.queryByRole('option', { name: 'modern' }),

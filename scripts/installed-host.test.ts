@@ -22,14 +22,15 @@ test('clean installed host seeds the tested dependency tuple and can update its 
   );
   const checkout = path.join(evidence, 'checkout');
   const inheritedBundle = process.env.QUALIFICATION_PLUGIN_BUNDLE;
+  const sourceFiles = [
+    'package.json',
+    'yarn.lock',
+    'plugins/plugin-radius/package.json',
+    'packages/rad-components/package.json',
+    'scripts/verify-plugin-bundle.ts',
+  ];
   try {
-    for (const file of [
-      'package.json',
-      'yarn.lock',
-      'plugins/plugin-radius/package.json',
-      'packages/rad-components/package.json',
-      'scripts/verify-plugin-bundle.ts',
-    ]) {
+    for (const file of sourceFiles) {
       const target = path.join(checkout, file);
       fs.mkdirSync(path.dirname(target), { recursive: true });
       fs.copyFileSync(path.join(root, file), target);
@@ -59,6 +60,7 @@ test('clean installed host seeds the tested dependency tuple and can update its 
       export function execFileSync(command, args, options) {
         if (command === 'git') {
           if (args[0] === 'status') return '';
+          if (args[0] === 'ls-files') return ${JSON.stringify(`${sourceFiles.join('\0')}\0`)};
           return args.at(-1) === 'HEAD^{tree}' ? 'b'.repeat(40) : 'a'.repeat(40);
         }
         if (command !== 'qualification-yarn')
@@ -172,6 +174,11 @@ test('clean installed host seeds the tested dependency tuple and can update its 
       .readdirSync(evidence)
       .find(name => name.startsWith('installed-host-'));
     assert(record);
+    const source = JSON.parse(
+      fs.readFileSync(path.join(evidence, record, 'source-files.json'), 'utf8'),
+    );
+    assert.equal(source.revision, 'a'.repeat(40));
+    assert.deepEqual(Object.keys(source.files), [...sourceFiles].sort());
     const commandLog = fs.readFileSync(
       path.join(evidence, record, 'command-1.log'),
       'utf8',

@@ -9,6 +9,7 @@ import { RadiusApi } from '../../api';
 import { radiusApiRef } from '../../plugin';
 import { ResourceTypeDetailPage } from './ResourceTypeDetailPage';
 import { resourceTypesListPageRouteRef } from '../../routes';
+import { radiusThemes } from '../../appearance';
 
 type ResourceTypeDetail = Awaited<ReturnType<RadiusApi['getResourceType']>>;
 
@@ -1408,7 +1409,7 @@ describe('ResourceTypeDetailPage', () => {
         color: darkTheme.palette.text.primary,
       });
       expect(screen.getAllByText('No')[0]).toHaveStyle({
-        color: darkTheme.palette.text.secondary,
+        color: radiusThemes.dark.getTheme('v4')!.palette.text.secondary,
       });
     });
   });

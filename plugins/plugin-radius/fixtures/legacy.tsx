@@ -7,8 +7,11 @@ import {
   createExternalRouteRef,
   createPlugin,
   useRouteRef,
+  useApi,
+  appThemeApiRef,
 } from '@backstage/core-plugin-api';
 import { Link, Route } from 'react-router-dom';
+import { useTheme } from '@material-ui/core';
 import {
   ApplicationListPage,
   EnvironmentListPage,
@@ -34,6 +37,8 @@ const host = createPlugin({
 });
 
 function Navigation() {
+  const themeApi = useApi(appThemeApiRef);
+  const activeTheme = useTheme();
   const applications = useRouteRef(applicationListPageRouteRef);
   const environments = useRouteRef(environmentListPageRouteRef);
   const recipes = useRouteRef(recipeListPageRouteRef);
@@ -43,6 +48,7 @@ function Navigation() {
   if (!external) throw new Error('Missing host applications route binding');
   return (
     <nav aria-label="Host navigation">
+      <output aria-label="Host theme">{activeTheme.palette.type}</output>
       {[
         ['Applications', applications()],
         ['Environments', environments()],
@@ -54,6 +60,11 @@ function Navigation() {
         <Link key={label} to={href}>
           {label}
         </Link>
+      ))}
+      {(['light', 'dark'] as const).map(theme => (
+        <button key={theme} onClick={() => themeApi.setActiveThemeId(theme)}>
+          Use {theme} theme
+        </button>
       ))}
     </nav>
   );

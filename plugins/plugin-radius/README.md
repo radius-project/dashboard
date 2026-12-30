@@ -323,3 +323,29 @@ The temporary hybrid host is not a permanent support requirement. An
 external-only run or standalone/container baseline is not full qualification.
 Use the full-matrix receipt and its command results, not a packed smoke test,
 to determine which gates passed.
+
+### Phase 7 accessibility and reliability start
+
+The application graph now has a semantic **Graph resource information** table. It uses the same normalized live response as the graph. Each row gives the full resource ID, type, reported state, outgoing connection IDs and, when supported on the selected plane, a mounted resource link. Missing states are not treated as success. Empty graphs, skipped records and normalization warnings remain visible.
+
+Radius page colors and backgrounds stay inside the page boundary and follow the host's light/dark choice. Links, secondary text and graph links use readable theme colors. Select controls include their current value in their accessible name. Table headers retain sorting, but column dragging is disabled: the upstream table places a focusable drag handle inside its sort button.
+
+`QUALIFICATION_PHASE7=true` extends `qualify-plugin-host.ts --installed`, rather than creating another mounted-page suite. It runs in each active host/base-path row of the existing installed matrix. Each page scan checks the active host theme after navigation before recording light or dark coverage.
+
+| Added executable checks | Evidence and limits |
+| --- | --- |
+| Eight routed pages and the real graph, in both host-selected themes | Full axe JSON, no serious/critical findings allowed; screenshots and computed page styles are not yet reviewed |
+| Sidebar, list links, detail tabs and resource-type version anchors | Tab, arrow keys and Enter use real document focus and mounted routes |
+| Graph details and controls | Keyboard open, Escape, restored focus, zoom and fit |
+| Legacy and existing `Radius.Core` application routes | Controlled HTTP corpus only; no new namespace policy or D6 approval |
+| Partial inventory and recovery | Successful legacy data stays visible with the current-namespace 503; Retry inventory recovers without navigation |
+| Empty inventory/graph and slow graph response | Faults are injected at the declared HTTP boundary, not by replacing UI |
+| Repeated navigation and simultaneous graphs | Three local navigation cycles and two separate browser pages; not same-document graph isolation or scheduled-run evidence |
+
+This is not the complete E2E-01--E2E-20 or Appendix D exit record. Remaining work includes the real Home journey, full recipe-pack aggregation, nested breadcrumb assertions, in-flight connection changes, feature-flag variants, same-document simultaneous graphs, all deployment-status/single-resource visual scenes, Catalog/Settings before-and-after style comparisons, and human visual review. Existing graph Open, history, refresh and nested-mount checks remain in the shared runner; they are not substitutes for the remaining plan scenes.
+
+The weekly full-matrix workflow uploads only validated revision/run identifiers and the Phase 7 `qualification` stage outcome, at most 1 KiB, retained for one day. Detailed logs, configuration, screenshots and browser reports stay on the disposable runner; they are not uploaded or available for later visual review. A separately approved sanitized-evidence policy is needed before publishing such captures. The workflow does not publish or deploy packages. Its schedule is not active until it reaches the default branch.
+
+D6 and three consecutive stable scheduled full-matrix runs remain open. No local repetition, fixture pass or generated screenshot closes those gates. Resource-icon receipts under #405 remain separate. Production authentication and public release belong to Phase 8.
+
+Keep revision-specific validation results and recovery records in the pull request or CI, not this product guide. Container log capture streams to the evidence file so large logs do not exceed the child-process output buffer.

@@ -121,7 +121,7 @@ async function setup(
 
 async function choose(label: string) {
   fireEvent.mouseDown(
-    screen.getByRole('button', { name: 'Radius connection' }),
+    screen.getByRole('button', { name: /^Radius connection/ }),
   );
   fireEvent.click(await screen.findByRole('option', { name: label }));
 }
@@ -132,6 +132,11 @@ it('CN-02 / CN-06: requires a choice, scopes nested links and resets view state 
   expect(kube.proxy).not.toHaveBeenCalled();
   await choose('same-cluster / radius/first');
   await screen.findByText('first:first app:0');
+  expect(
+    screen.getByRole('button', {
+      name: 'Radius connection same-cluster / radius/first',
+    }),
+  ).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Change view state' }));
   expect(screen.getByTestId('selected')).toHaveTextContent('first:first app:1');
   const link = new URL(
@@ -246,7 +251,7 @@ it('keeps API overrides that own connection selection usable', () => {
   );
   expect(screen.getByTestId('selected')).toHaveTextContent('host override');
   expect(
-    screen.queryByRole('button', { name: 'Radius connection' }),
+    screen.queryByRole('button', { name: /^Radius connection/ }),
   ).not.toBeInTheDocument();
 });
 
