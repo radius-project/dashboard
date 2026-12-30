@@ -52,12 +52,15 @@ describe('CommunityCard', () => {
     expect(discord).toHaveAttribute('target', '_blank');
   });
 
-  it('CC-06: offers exactly the four documented actions', async () => {
+  it('CC-06: offers the collapse toggle and exactly the four documented actions', async () => {
     await renderInTestApp(<CommunityCard />);
 
     expect(
-      screen.getAllByRole('button').map(button => button.textContent),
+      screen
+        .getAllByRole('button')
+        .map(button => button.getAttribute('aria-label') ?? button.textContent),
     ).toEqual([
+      'Collapse Join the community',
       'Visit on Github, Opens in a new window',
       'Good first issues, Opens in a new window',
       'Dashboard good first issues, Opens in a new window',
